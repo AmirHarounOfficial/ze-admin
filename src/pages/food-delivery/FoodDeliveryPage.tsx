@@ -2,19 +2,19 @@
 // top restaurants and dishes, and the driver fleet. Read-only (no admin actions exist for orders).
 import React, { useState } from "react";
 import { useNavigate } from "react-router";
-import { keepPreviousData, useQuery } from "@tanstack/react-query";
-import { Bike, CheckCircle2, Clock, DollarSign, ShoppingBag, Star } from "lucide-react";
+import { useQuery } from "@tanstack/react-query";
+import { CheckCircle2, Clock, DollarSign, ShoppingBag, Star } from "lucide-react";
 import { C } from "@/theme";
 import { t } from "@/i18n";
-import { KPICard, SearchBar, SkeletonRow, Stat, StatusBadge, TableWrapper, Td, Th } from "@/components/ui/CommonUI";
-import { EmptyRow, ErrorBlock, LoadingBlock, Pager } from "@/components/ui/DataStates";
-import { CountTabs, FilterSelect, PeriodSwitch, RefreshButton } from "@/components/ui/Toolbar";
+import { KPICard, Stat, StatusBadge } from "@/components/ui/CommonUI";
+import { ErrorBlock, LoadingBlock } from "@/components/ui/DataStates";
+import { CountTabs, PeriodSwitch, RefreshButton } from "@/components/ui/Toolbar";
 import { EmptyNote, Panel, RankRow, StatusPipeline } from "@/components/service-modules/Panels";
 import { FoodOrdersTable } from "@/components/food-delivery/FoodOrdersTable";
+import { DriverFleet } from "@/components/food-delivery/DriverFleet";
 import { foodDeliveryApi } from "@/api/endpoints";
-import { useDebounced } from "@/api/useDebounced";
 import { ago, codeLabel, duration, localized, money, num, restaurantLabel, trendOf } from "@/api/format";
-import type { FoodDeliveryStats, FoodDriverStatus, FoodOrderStatus, ServiceModulePeriod } from "@/api/types";
+import type { FoodDeliveryStats, FoodOrderStatus, ServiceModulePeriod } from "@/api/types";
 
 const PERIODS: { key: ServiceModulePeriod; label: string }[] = [
   { key: "7d", label: "7 Days" },
@@ -87,7 +87,7 @@ export function FoodDeliveryPage() {
           onOpen={o => navigate(`/operations/food-delivery/orders/${o.id}`)} />
       )}
       {tab === "Restaurants" && s && <TopRestaurants stats={s} />}
-      {tab === "Drivers" && s && <Drivers stats={s} />}
+      {tab === "Drivers" && <DriverFleet />}
       {tab === "Pipeline" && s && (
         <div className="grid grid-cols-1 xl:grid-cols-2 gap-4">
           <StatusPipeline subtitle="Orders placed in the selected period, by current status" pipeline={s.pipeline}
@@ -175,74 +175,6 @@ function TopRestaurants({ stats }: { stats: FoodDeliveryStats }) {
           </div>
         ))}
       </Panel>
-    </div>
-  );
-}
-
-function Drivers({ stats }: { stats: FoodDeliveryStats }) {
-  const [status, setStatus] = useState<FoodDriverStatus | "all">("all");
-  const [search, setSearch] = useState("");
-  const [page, setPage] = useState(1);
-  const debounced = useDebounced(search);
-  const params = { status: status === "all" ? undefined : status, search: debounced.trim() || undefined, page, per_page: 20 };
-  const list = useQuery({ queryKey: ["food-delivery", "drivers", params], queryFn: () => foodDeliveryApi.drivers(params), placeholderData: keepPreviousData });
-  const d = stats.drivers;
-  const cols = 8;
-
-  return (
-    <div className="space-y-3">
-      <div className="grid grid-cols-2 xl:grid-cols-5 gap-3.5">
-        <Stat label={t("Registered drivers")} value={`${num(d.active)} / ${num(d.total)} ${t("active")}`} />
-        <Stat label={t("Available")} value={num(d.available)} color={C.green} />
-        <Stat label={t("Busy")} value={num(d.busy)} color={C.orange} />
-        <Stat label={t("Offline")} value={num(d.offline)} color={C.textMuted} />
-        <Stat label={t("Pending approval")} value={num(d.pending_approval)} color={d.pending_approval > 0 ? C.orange : undefined} />
-      </div>
-      <div className="flex items-center gap-3 flex-wrap">
-        <FilterSelect label="Status" value={status} onChange={v => { setStatus(v); setPage(1); }} options={[
-          { value: "all", label: "All statuses" }, { value: "available", label: "Available" },
-          { value: "busy", label: "Busy" }, { value: "offline", label: "Offline" },
-        ]} />
-        <SearchBar placeholder={t("Search by name, phone, code or email…")} value={search} onChange={v => { setSearch(v); setPage(1); }} />
-        <RefreshButton busy={list.isFetching} onClick={() => list.refetch()} />
-      </div>
-      {list.isError ? <ErrorBlock error={list.error} onRetry={() => list.refetch()} /> : (
-        <TableWrapper>
-          <thead>
-            <tr>
-              <Th>{t("Driver")}</Th><Th>{t("Restaurant")}</Th><Th>{t("Vehicle")}</Th><Th>{t("Rating")}</Th>
-              <Th>{t("Orders")}</Th><Th>{t("Last location ping")}</Th><Th>{t("Approval")}</Th><Th>{t("Status")}</Th>
-            </tr>
-          </thead>
-          <tbody style={{ opacity: list.isPlaceholderData ? 0.6 : 1 }}>
-            {list.isPending ? Array.from({ length: 5 }).map((_, i) => <SkeletonRow key={i} cols={cols} />)
-              : list.data.data.length === 0 ? <EmptyRow cols={cols} label="No drivers match these filters." />
-              : list.data.data.map(dr => (
-                <tr key={dr.id}>
-                  <Td>
-                    <span className="block font-medium" dir="auto">{dr.name}</span>
-                    {dr.phone && <span className="block text-xs" style={{ color: C.textMuted }} dir="ltr">{dr.phone}</span>}
-                  </Td>
-                  <Td><span className="block max-w-[200px] truncate" dir="auto">{dr.restaurant ? restaurantLabel(dr.restaurant) : t("Platform")}</span></Td>
-                  <Td>
-                    <span className="flex items-center gap-1 text-xs" style={{ color: C.textSecondary }}>
-                      <Bike size={11} />{dr.vehicle_type ? codeLabel(dr.vehicle_type) : "—"}
-                    </span>
-                  </Td>
-                  <Td>{dr.rating ? <span className="flex items-center gap-1 text-xs"><Star size={11} fill={C.orange} color={C.orange} />{dr.rating.toFixed(2)}</span> : <span style={{ color: C.textMuted }}>{t("New")}</span>}</Td>
-                  <Td>
-                    <span className="font-mono">{num(dr.orders.total)}</span>
-                    <span className="block text-xs" style={{ color: C.textMuted }}>{num(dr.orders.open)} {t("open")} · {num(dr.orders.completed)} {t("completed")}</span>
-                  </Td>
-                  <Td><span style={{ color: C.textMuted }}>{ago(dr.last_ping_at)}</span></Td>
-                  <Td>{dr.approval_status ? <StatusBadge status={dr.approval_status} /> : "—"}</Td>
-                  <Td>{dr.is_active ? <StatusBadge status={dr.status} /> : <StatusBadge status="inactive" />}</Td>
-                </tr>
-              ))}
-          </tbody>
-        </TableWrapper>
-      )}
-      {list.data && <Pager page={list.data.meta.current_page} lastPage={list.data.meta.last_page} total={list.data.meta.total} onChange={setPage} />}
     </div>
   );
 }

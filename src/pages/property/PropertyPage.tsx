@@ -1,183 +1,217 @@
+// Property rentals: listings with occupancy, stays happening now, the booking list and its pipeline.
+// Read-only — listing approval/suspension is not an admin action anywhere in the backend (hosts toggle
+// their own listings active/inactive).
 import React, { useState } from "react";
 import { useNavigate } from "react-router";
-import { Home, Clock, DollarSign, BarChart3, AlertTriangle, MapPin, MoreHorizontal, Filter, Download } from "lucide-react";
+import { keepPreviousData, useQuery } from "@tanstack/react-query";
+import { BarChart3, DollarSign, Home, Star } from "lucide-react";
 import { C } from "@/theme";
 import { t } from "@/i18n";
-import {
-  KPICard, Tabs, SearchBar, IconBtn, TableWrapper, Th, Td, OccupancyBar, StatusBadge, Pagination, OutlineBtn, PrimaryBtn
-} from "@/components/ui/CommonUI";
+import { KPICard, OccupancyBar, SearchBar, SkeletonRow, Stat, StatusBadge, TableWrapper, Td, Th } from "@/components/ui/CommonUI";
+import { EmptyRow, ErrorBlock, LoadingBlock, Pager } from "@/components/ui/DataStates";
+import { CountTabs, FilterSelect, PeriodSwitch, RefreshButton } from "@/components/ui/Toolbar";
+import { EmptyNote, Panel, StatusPipeline } from "@/components/service-modules/Panels";
+import { PropertyBookingsTable } from "@/components/property/PropertyBookingsTable";
+import { propertiesApi } from "@/api/endpoints";
+import { useDebounced } from "@/api/useDebounced";
+import { codeLabel, date, localized, money, num, trendOf } from "@/api/format";
+import type { OccupancyPeriod, PropertyListingStatus, PropertyRating, PropertyStats, ServiceModulePeriod } from "@/api/types";
 
-const allListings = [
-  { id: "PR-801", name: "Luxury Nile View Apt",    provider: "PropEgypt",      provId: "M-0408", type: "Apartment", city: "Zamalek",     price: 1200, commission: 4, occupancy: 82, bookings: 24, status: "active",    flag: false },
-  { id: "PR-800", name: "Garden Villa Maadi",       provider: "HomeStay Co.",   provId: "M-0412", type: "Villa",     city: "Maadi",       price: 3500, commission: 4, occupancy: 61, bookings: 11, status: "active",    flag: false },
-  { id: "PR-799", name: "Studio – New Cairo",       provider: "PropEgypt",      provId: "M-0408", type: "Studio",    city: "New Cairo",   price: 650,  commission: 4, occupancy: 74, bookings: 36, status: "active",    flag: false },
-  { id: "PR-798", name: "Beach Cabin Alexandria",   provider: "SeaView Props",  provId: "M-0415", type: "Cabin",     city: "Alexandria",  price: 900,  commission: 4, occupancy: 90, bookings: 29, status: "active",    flag: false },
-  { id: "PR-797", name: "Downtown Loft",            provider: "CityRent EG",    provId: "M-0419", type: "Apartment", city: "Downtown",    price: 800,  commission: 4, occupancy: 45, bookings: 5,  status: "suspended", flag: true  },
-  { id: "PR-796", name: "North Coast Chalet",       provider: "SeaView Props",  provId: "M-0415", type: "Chalet",    city: "North Coast", price: 2200, commission: 4, occupancy: 71, bookings: 18, status: "active",    flag: false },
-  { id: "PR-795", name: "Heliopolis Family Apt",    provider: "HomeStay Co.",   provId: "M-0412", type: "Apartment", city: "Heliopolis",  price: 980,  commission: 4, occupancy: 0,  bookings: 0,  status: "pending",   flag: false },
-  { id: "PR-794", name: "Giza Pyramid View Room",   provider: "TourStay",       provId: "M-0421", type: "Room",      city: "Giza",        price: 450,  commission: 4, occupancy: 55, bookings: 42, status: "active",    flag: false },
+const PERIODS: { key: ServiceModulePeriod; label: string }[] = [
+  { key: "7d", label: "7 Days" },
+  { key: "30d", label: "30 Days" },
+  { key: "90d", label: "90 Days" },
+  { key: "365d", label: "12 Months" },
+  { key: "all", label: "All time" },
 ];
 
-const bookingDisputes = [
-  { id: "PD-201", listing: "Downtown Loft",     guest: "Sara Mohamed",  host: "CityRent EG",   issue: "Property not as described — photos misleading",   amount: "EGP 800",  status: "open",        opened: "Jul 08" },
-  { id: "PD-200", listing: "Garden Villa Maadi",guest: "Omar Saad",     host: "HomeStay Co.",  issue: "Host cancelled 2 days before check-in",            amount: "EGP 7,000",status: "in-progress", opened: "Jul 06" },
-  { id: "PD-199", listing: "North Coast Chalet",guest: "Nour Ali",      host: "SeaView Props", issue: "AC not working — refund request for 3 nights",     amount: "EGP 6,600",status: "resolved",    opened: "Jul 02" },
-];
+type Tab = "Listings" | "Bookings" | "Pipeline";
 
-const coverageGaps = [
-  { city: "Luxor",       listings: 0,  demand: "Medium", gap: "critical" },
-  { city: "Aswan",       listings: 2,  demand: "High",   gap: "critical" },
-  { city: "Port Said",   listings: 4,  demand: "Medium", gap: "moderate" },
-  { city: "Suez",        listings: 1,  demand: "Low",    gap: "moderate" },
-  { city: "Mansoura",    listings: 7,  demand: "Medium", gap: "low"      },
-  { city: "Tanta",       listings: 3,  demand: "Low",    gap: "low"      },
-];
+/** "4.9 (24)" from the listing, with the computed review average when one exists. */
+export function ratingLabel(r: PropertyRating): string {
+  if (r.average !== null) return `${r.average.toFixed(2)} (${num(r.count)})`;
+  if (r.listed_average !== null && r.listed_count > 0) return `${r.listed_average.toFixed(1)} (${num(r.listed_count)})`;
+  return "—";
+}
 
-export function PropertyPage({ onToast }: { onToast?: (m: string) => void }) {
-  const navigate = useNavigate();
-  const [tab, setTab] = useState("All Listings");
-  const [listingStatuses, setListingStatuses] = useState<Record<string, string>>(
-    Object.fromEntries(allListings.map(l => [l.id, l.status]))
-  );
-
-  const notify = (msg: string) => onToast ? onToast(msg) : null;
-
-  const pending   = allListings.filter(l => listingStatuses[l.id] === "pending").length;
-  const active    = allListings.filter(l => listingStatuses[l.id] === "active").length;
-  const avgOcc    = Math.round(allListings.filter(l => listingStatuses[l.id] === "active").reduce((a, l) => a + l.occupancy, 0) / Math.max(active, 1));
+export function PropertyPage() {
+  const [period, setPeriod] = useState<ServiceModulePeriod>("90d");
+  const [tab, setTab] = useState<Tab>("Listings");
+  const stats = useQuery({ queryKey: ["properties", "stats", period], queryFn: () => propertiesApi.stats(period) });
+  const s = stats.data;
+  const occupancyPeriod: OccupancyPeriod = period === "all" ? "365d" : period;
+  const trendLabel = "vs previous period";
 
   return (
-    <div className="space-y-4">
-      <div className="grid grid-cols-4 gap-4">
-        <KPICard title={t("Total Listings")}    value={String(allListings.length)}   sub={t("Across all host providers")}   trend="+6.2%"  trendUp    icon={<Home size={15} />}         accent={C.green}  />
-        <KPICard title={t("Pending Approval")}  value={String(pending)}              sub={t("Awaiting platform review")}    trend="+2"     trendUp={false} icon={<Clock size={15} />}  accent={C.orange} />
-        <KPICard title={t("Platform GMV")}      value="EGP 218K"                     sub={t("Rental revenue this month")}   trend="+14.1%" trendUp    icon={<DollarSign size={15} />}   accent={C.blue}   />
-        <KPICard title={t("Avg Occupancy")}     value={`${avgOcc}%`}                 sub={t("Across active listings")}      trend="+3.1%"  trendUp    icon={<BarChart3 size={15} />}    accent={C.purple} />
+    <div className="space-y-6">
+      <div className="p-3.5 rounded-2xl border flex flex-col md:flex-row items-start md:items-center justify-between gap-3"
+        style={{ background: C.card, borderColor: C.border }}>
+        <PeriodSwitch value={period} options={PERIODS} onChange={setPeriod} />
+        <RefreshButton busy={stats.isFetching} onClick={() => stats.refetch()} />
       </div>
 
-      <div className="flex items-center justify-between">
-        <Tabs tabs={["All Listings", "Booking Disputes", "Coverage Gaps"]} active={tab} onChange={setTab} />
-        <div className="flex gap-2">
-          <SearchBar placeholder={t("Search by listing, provider, city…")} />
-          <IconBtn icon={<Filter size={12} />} label={t("Filter")} />
-          <IconBtn icon={<Download size={12} />} label={t("Export")} />
-        </div>
-      </div>
-
-      {tab === "All Listings" && (
+      {stats.isPending ? <LoadingBlock label="Loading metrics…" height={130} /> : stats.isError ? (
+        <ErrorBlock error={stats.error} onRetry={() => stats.refetch()} />
+      ) : s && (
         <>
-          {pending > 0 && (
-            <div className="flex items-center gap-2 px-3 py-2 rounded-lg text-xs" style={{ background: C.orangeLight, color: C.orange }}>
-              <AlertTriangle size={12} /> {pending} listing(s) awaiting platform approval — review and approve or reject before they go live.
-            </div>
-          )}
-          <TableWrapper>
-            <thead>
-              <tr>
-                <Th>{t("Listing ID")}</Th><Th>{t("Property Name")}</Th><Th>{t("Host Provider")}</Th><Th>{t("City")}</Th><Th>{t("Type")}</Th>
-                <Th>{t("Nightly Rate")}</Th><Th>{t("Commission")}</Th><Th>{t("Occupancy")}</Th><Th>Bookings</Th><Th>{t("Status")}</Th><Th>{t("Actions")}</Th>
-              </tr>
-            </thead>
-            <tbody>
-              {allListings.map(l => (
-                <tr key={l.id} className="hover:bg-slate-50/60 transition-colors">
-                  <Td mono>{l.id}</Td>
-                  <Td>
-                    <div className="flex items-center gap-1.5">
-                      {l.flag && <AlertTriangle size={11} color={C.red} />}
-                      <span className="font-medium">{l.name}</span>
-                    </div>
-                  </Td>
-                  <Td>
-                    <div className="flex flex-col">
-                      <span className="text-xs font-medium" style={{ color: C.textPrimary }}>{l.provider}</span>
-                      <span className="text-xs" style={{ color: C.textMuted }}>{l.provId}</span>
-                    </div>
-                  </Td>
-                  <Td><div className="flex items-center gap-1 text-xs" style={{ color: C.textSecondary }}><MapPin size={10} />{l.city}</div></Td>
-                  <Td><span className="text-xs" style={{ color: C.textSecondary }}>{l.type}</span></Td>
-                  <Td mono>EGP {l.price.toLocaleString()}/night</Td>
-                  <Td><span className="text-xs font-medium" style={{ color: C.greenText }}>{l.commission}%</span></Td>
-                  <Td><OccupancyBar pct={l.occupancy} /></Td>
-                  <Td>{l.bookings}</Td>
-                  <Td><StatusBadge status={listingStatuses[l.id]} /></Td>
-                  <Td>
-                    <div className="flex items-center gap-1">
-                      {listingStatuses[l.id] === "pending" && (
-                        <>
-                          <button className="px-2 py-1 rounded text-xs font-medium transition-opacity hover:opacity-90"
-                            style={{ background: C.green, color: "#fff" }}
-                            onClick={() => { setListingStatuses(p => ({ ...p, [l.id]: "active" })); notify(`Listing ${l.id} approved and is now live.`); }}>{t("Approve")}</button>
-                          <button className="px-2 py-1 rounded text-xs font-medium" style={{ background: C.redLight, color: C.red }}
-                            onClick={() => { setListingStatuses(p => ({ ...p, [l.id]: "rejected" })); notify(`Listing ${l.id} rejected. Host notified.`); }}>{t("Reject")}</button>
-                        </>
-                      )}
-                      {listingStatuses[l.id] === "active" && (
-                        <button className="px-2 py-1 rounded text-xs border hover:bg-red-50 transition-colors" style={{ borderColor: C.red, color: C.red }}
-                          onClick={() => { setListingStatuses(p => ({ ...p, [l.id]: "suspended" })); notify(`Listing ${l.id} suspended. Host notified.`); }}>{t("Suspend")}</button>
-                      )}
-                      {listingStatuses[l.id] === "suspended" && (
-                        <button className="px-2 py-1 rounded text-xs border hover:bg-green-50 transition-colors" style={{ borderColor: C.green, color: C.green }}
-                          onClick={() => { setListingStatuses(p => ({ ...p, [l.id]: "active" })); notify(`Listing ${l.id} reinstated.`); }}>{t("Reinstate")}</button>
-                      )}
-                      <button className="p-1 rounded hover:bg-gray-100" onClick={() => navigate(`/operations/property/${l.id}`)}><MoreHorizontal size={13} color={C.textSecondary} /></button>
-                    </div>
-                  </Td>
-                </tr>
-              ))}
-            </tbody>
-          </TableWrapper>
-          <Pagination total="184 listings" showing="1–8" />
+          <div className="grid grid-cols-2 xl:grid-cols-4 gap-3.5">
+            <KPICard title={t("Listings")} value={`${num(s.listings.by_status.active)} / ${num(s.listings.total)}`}
+              sub={`${t("active")} · ${num(s.listings.rooms)} ${t("rooms")} · ${num(s.listings.cities)} ${t("cities")}`}
+              icon={<Home size={15} />} accent={C.green} />
+            <KPICard title={t("Bookings")} value={num(s.totals.bookings.value)} sub={t("Created in period")}
+              {...trendOf(s.totals.bookings)} trendLabel={trendLabel} icon={<BarChart3 size={15} />} accent={C.blueMid} />
+            <KPICard title={t("Gross GMV")} value={money(s.totals.gmv.value, s.currency, true)} sub={t("Completed stays booked in period")}
+              {...trendOf(s.totals.gmv)} trendLabel={trendLabel} icon={<DollarSign size={15} />} accent={C.purple} />
+            <KPICard title={t("Occupancy")} value={s.occupancy.rate === null ? "—" : `${s.occupancy.rate}%`}
+              sub={`${num(s.occupancy.booked_nights)} / ${num(s.occupancy.bookable_nights)} ${t("nights")} · ${date(s.occupancy.from)} – ${date(s.occupancy.to)}`}
+              icon={<Star size={15} />} accent={C.orange} />
+          </div>
+          <div className="grid grid-cols-2 xl:grid-cols-6 gap-3.5">
+            <Stat label={t("In house now")} value={num(s.now.in_house)} color={C.blueMid} />
+            <Stat label={t("Arrivals next 7 days")} value={num(s.now.arrivals_next_7_days)} />
+            <Stat label={t("Pending requests")} value={num(s.now.pending_requests)} color={s.now.pending_requests > 0 ? C.orange : undefined} />
+            <Stat label={t("Check-in date passed, still open")} value={num(s.now.overdue_check_ins)} color={s.now.overdue_check_ins > 0 ? C.red : undefined} />
+            <Stat label={t("Average stay")} value={s.totals.average_stay_nights === null ? "—" : `${s.totals.average_stay_nights} ${t("nights")}`} />
+            <Stat label={t("Average nightly rate")} value={money(s.totals.average_nightly_rate, s.currency)} />
+          </div>
         </>
       )}
 
-      {tab === "Booking Disputes" && (
-        <div className="space-y-3">
-          <div className="text-xs px-3 py-2 rounded-lg" style={{ background: C.blueLight, color: C.blueMid }}>{t("Platform arbitrates disputes when guests and hosts cannot reach agreement. Resolutions may result in full/partial refunds debited from the host.")}</div>
-          <TableWrapper>
-            <thead><tr><Th>{t("Dispute ID")}</Th><Th>{t("Listing")}</Th><Th>{t("Guest")}</Th><Th>{t("Host Provider")}</Th><Th>{t("Issue")}</Th><Th>{t("Amount at Risk")}</Th><Th>{t("Status")}</Th><Th>{t("Opened")}</Th><Th>{t("Actions")}</Th></tr></thead>
-            <tbody>
-              {bookingDisputes.map(d => (
-                <tr key={d.id} className="hover:bg-slate-50/60 transition-colors">
-                  <Td mono>{d.id}</Td><Td>{d.listing}</Td>
-                  <Td>{d.guest}</Td><Td>{d.host}</Td>
-                  <Td><span className="text-xs" style={{ color: C.textSecondary }}>{d.issue}</span></Td>
-                  <Td mono>{d.amount}</Td>
-                  <Td><StatusBadge status={d.status} /></Td>
-                  <Td>{d.opened}</Td>
+      <CountTabs value={tab} onChange={setTab} tabs={[
+        { key: "Listings", label: "Listings", count: s?.listings.total ?? null },
+        { key: "Bookings", label: "Bookings" },
+        { key: "Pipeline", label: "Pipeline" },
+      ]} />
+
+      {tab === "Listings" && <ListingsTable stats={s} period={occupancyPeriod} />}
+      {tab === "Bookings" && <PropertyBookingsTable />}
+      {tab === "Pipeline" && s && <Pipeline stats={s} />}
+    </div>
+  );
+}
+
+function ListingsTable({ stats, period }: { stats?: PropertyStats; period: OccupancyPeriod }) {
+  const navigate = useNavigate();
+  const [status, setStatus] = useState<PropertyListingStatus | "all">("all");
+  const [type, setType] = useState("all");
+  const [city, setCity] = useState("all");
+  const [sort, setSort] = useState<"newest" | "oldest" | "price" | "bookings">("newest");
+  const [search, setSearch] = useState("");
+  const [page, setPage] = useState(1);
+  const debounced = useDebounced(search);
+  const params = {
+    status: status === "all" ? undefined : status,
+    type_id: type === "all" ? undefined : Number(type),
+    city: city === "all" ? undefined : city,
+    search: debounced.trim() || undefined,
+    sort, period, page, per_page: 20,
+  };
+  const list = useQuery({ queryKey: ["properties", "list", params], queryFn: () => propertiesApi.list(params), placeholderData: keepPreviousData });
+  const cols = 9;
+
+  return (
+    <div className="space-y-3">
+      <div className="flex items-center gap-3 flex-wrap">
+        <FilterSelect label="Status" value={status} onChange={v => { setStatus(v); setPage(1); }} options={[
+          { value: "all", label: "All statuses" }, { value: "active", label: "Active" }, { value: "pending", label: "Pending" },
+          { value: "inactive", label: "Inactive" }, { value: "rejected", label: "Rejected" },
+        ]} />
+        {stats && (
+          <FilterSelect label="Type" value={type} onChange={v => { setType(v); setPage(1); }}
+            options={[{ value: "all", label: "All types" }, ...stats.types.map(tp => ({ value: String(tp.id), label: localized(tp.name) }))]} />
+        )}
+        {stats && (
+          <FilterSelect label="City" value={city} onChange={v => { setCity(v); setPage(1); }}
+            options={[{ value: "all", label: "All cities" }, ...stats.cities.map(c => ({ value: c, label: c }))]} />
+        )}
+        <FilterSelect label="Sort" value={sort} onChange={v => { setSort(v); setPage(1); }} options={[
+          { value: "newest", label: "Newest" }, { value: "oldest", label: "Oldest" },
+          { value: "price", label: "Highest price" }, { value: "bookings", label: "Most bookings" },
+        ]} />
+        <SearchBar placeholder={t("Search by title, city, area or host…")} value={search} onChange={v => { setSearch(v); setPage(1); }} />
+        <RefreshButton busy={list.isFetching} onClick={() => list.refetch()} />
+      </div>
+      {list.isError ? <ErrorBlock error={list.error} onRetry={() => list.refetch()} /> : (
+        <TableWrapper>
+          <thead>
+            <tr>
+              <Th>{t("Listing")}</Th><Th>{t("Location")}</Th><Th>{t("Host")}</Th><Th>{t("Rooms")}</Th><Th>{t("Base price")}</Th>
+              <Th>{t("Bookings")}</Th><Th>{t("Occupancy")}</Th><Th>{t("Rating")}</Th><Th>{t("Status")}</Th>
+            </tr>
+          </thead>
+          <tbody style={{ opacity: list.isPlaceholderData ? 0.6 : 1 }}>
+            {list.isPending ? Array.from({ length: 5 }).map((_, i) => <SkeletonRow key={i} cols={cols} />)
+              : list.data.data.length === 0 ? <EmptyRow cols={cols} label="No listings match these filters." />
+              : list.data.data.map(p => (
+                <tr key={p.id} className="cursor-pointer hover:bg-slate-500/5" onClick={() => navigate(`/operations/property/listings/${p.id}`)}>
                   <Td>
-                    <div className="flex gap-1">
-                      <OutlineBtn small onClick={() => navigate("/support/chat")}>{t("View Chat")}</OutlineBtn>
-                      {d.status !== "resolved" && <PrimaryBtn small onClick={() => notify("Refund issued to guest wallet.")}>{t("Issue Refund")}</PrimaryBtn>}
+                    <div className="flex items-center gap-2.5">
+                      {p.image_url
+                        ? <img src={p.image_url} alt="" className="w-10 h-10 rounded-lg object-cover shrink-0" style={{ background: C.bg }} />
+                        : <div className="w-10 h-10 rounded-lg flex items-center justify-center shrink-0" style={{ background: C.bg, color: C.textMuted }}><Home size={14} /></div>}
+                      <div className="min-w-0">
+                        <span className="block max-w-[240px] truncate font-medium" dir="auto" title={p.title}>{p.title}</span>
+                        <span className="block text-xs" style={{ color: C.textMuted }} dir="auto">{p.type ? localized(p.type.name) : "—"}</span>
+                      </div>
                     </div>
                   </Td>
+                  <Td>
+                    <span className="block text-xs" dir="auto">{p.city ?? "—"}</span>
+                    {p.area && <span className="block text-xs" style={{ color: C.textMuted }} dir="auto">{p.area}</span>}
+                  </Td>
+                  <Td><span className="block max-w-[160px] truncate" dir="auto">{p.provider?.name ?? "—"}</span></Td>
+                  <Td mono>{num(p.rooms)}</Td>
+                  <Td mono>{money(p.base_price, p.currency)}</Td>
+                  <Td>
+                    <span className="font-mono">{num(p.bookings.total)}</span>
+                    <span className="block text-xs" style={{ color: C.textMuted }}>{num(p.bookings.upcoming)} {t("upcoming")} · {num(p.bookings.completed)} {t("completed")}</span>
+                  </Td>
+                  <Td>{p.occupancy?.rate != null ? <OccupancyBar pct={Math.round(p.occupancy.rate)} /> : <span style={{ color: C.textMuted }} title={t("No bookable nights in the window")}>—</span>}</Td>
+                  <Td><span className="flex items-center gap-1 text-xs"><Star size={11} fill={C.orange} color={C.orange} />{ratingLabel(p.rating)}</span></Td>
+                  <Td><StatusBadge status={p.status} /></Td>
                 </tr>
               ))}
-            </tbody>
-          </TableWrapper>
-        </div>
+          </tbody>
+        </TableWrapper>
       )}
+      {list.data && <Pager page={list.data.meta.current_page} lastPage={list.data.meta.last_page} total={list.data.meta.total} onChange={setPage} />}
+      <div className="text-[11px]" style={{ color: C.textMuted }}>
+        {t("Occupancy = nights held by confirmed, checked-in or completed stays ÷ nights open in the host calendar (minus blocked nights), over the selected period.")}
+      </div>
+    </div>
+  );
+}
 
-      {tab === "Coverage Gaps" && (
-        <div className="space-y-3">
-          <div className="text-xs px-3 py-2 rounded-lg" style={{ background: C.orangeLight, color: C.orange }}>{t("Cities with insufficient listings relative to platform demand. Consider targeted provider acquisition campaigns in these zones.")}</div>
-          <div className="grid grid-cols-3 gap-3">
-            {coverageGaps.map(g => (
-              <div key={g.city} className="rounded-xl border p-4" style={{ background: C.card, borderColor: g.gap === "critical" ? C.red : g.gap === "moderate" ? C.orange : C.border }}>
-                <div className="flex items-center justify-between mb-2">
-                  <span className="font-semibold text-sm" style={{ color: C.textPrimary }}>{g.city}</span>
-                  <StatusBadge status={g.gap === "critical" ? "cancelled" : g.gap === "moderate" ? "pending" : "active"} />
-                </div>
-                <div className="space-y-1 text-xs" style={{ color: C.textSecondary }}>
-                  <div className="flex justify-between"><span>{t("Active Listings")}</span><span className="font-medium" style={{ color: g.listings === 0 ? C.red : C.textPrimary }}>{g.listings}</span></div>
-                  <div className="flex justify-between"><span>{t("User Demand")}</span><span className="font-medium">{g.demand}</span></div>
-                </div>
-                <button onClick={() => notify(`Acquisition campaign launched for ${g.city}.`)} className="mt-3 w-full py-1.5 rounded-lg text-xs font-medium border hover:bg-gray-50 transition-colors" style={{ borderColor: C.border, color: C.textSecondary }}>{t("Launch Acquisition Campaign")}</button>
-              </div>
-            ))}
-          </div>
+function Pipeline({ stats }: { stats: PropertyStats }) {
+  const r = stats.rating;
+  const split = (title: string, values: Record<string, number>) => (
+    <Panel title={title} subtitle="Bookings created in the selected period">
+      {Object.keys(values).length === 0 ? <EmptyNote /> : Object.entries(values).map(([k, n]) => (
+        <div key={k} className="flex items-center justify-between py-1.5 text-xs border-b last:border-b-0" style={{ borderColor: C.border }}>
+          <span style={{ color: C.textPrimary }}>{k === "unknown" ? t("Not recorded") : codeLabel(k)}</span>
+          <span className="font-mono" style={{ color: C.textSecondary }}>{num(n)}</span>
         </div>
-      )}
+      ))}
+    </Panel>
+  );
+  return (
+    <div className="grid grid-cols-1 xl:grid-cols-2 gap-4">
+      <StatusPipeline subtitle="Bookings created in the selected period, by current status" pipeline={stats.pipeline}
+        totals={stats.totals} cancellationRate={stats.totals.cancellation_rate} />
+      <div className="space-y-4">
+        {split("Payment methods", stats.split.payment_method)}
+        {split("Payment status", stats.split.payment_status)}
+        <Panel title="Ratings" subtitle="Stored on listings vs. guest reviews">
+          <div className="flex items-center justify-between py-1.5 text-xs border-b" style={{ borderColor: C.border }}>
+            <span style={{ color: C.textSecondary }}>{t("Shown on listings")}</span>
+            <span className="font-mono">{r.listed_average === null ? "—" : `${r.listed_average.toFixed(2)} (${num(r.listed_count)})`}</span>
+          </div>
+          <div className="flex items-center justify-between py-1.5 text-xs">
+            <span style={{ color: C.textSecondary }}>{t("From guest reviews")}</span>
+            <span className="font-mono">{r.average === null ? `— (${num(r.count)})` : `${r.average.toFixed(2)} (${num(r.count)})`}</span>
+          </div>
+        </Panel>
+      </div>
     </div>
   );
 }

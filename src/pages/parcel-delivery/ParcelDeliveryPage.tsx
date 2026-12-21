@@ -1,176 +1,324 @@
+// Parcel delivery operations: period KPIs, bookings open right now, the booking list, the offer
+// (bidding) market and drop-off stops, and breakdowns by category, vehicle and courier.
+// Read-only: no admin action exists on parcel bookings.
 import React, { useState } from "react";
 import { useNavigate } from "react-router";
-import { Building2, Bike, Package, AlertTriangle, Filter, Download, MapPin, MoreHorizontal } from "lucide-react";
+import { keepPreviousData, useQuery } from "@tanstack/react-query";
+import { CheckCircle2, DollarSign, Gavel, Package } from "lucide-react";
 import { C } from "@/theme";
 import { t } from "@/i18n";
-import {
-  KPICard, Tabs, SearchBar, IconBtn, TableWrapper, Th, Td, Avatar, ModuleTag, StarRating, StatusBadge, OutlineBtn
-} from "@/components/ui/CommonUI";
+import { KPICard, SearchBar, SkeletonRow, Stat, StatusBadge, TableWrapper, Td, Th } from "@/components/ui/CommonUI";
+import { EmptyRow, ErrorBlock, LoadingBlock, Pager } from "@/components/ui/DataStates";
+import { CountTabs, FilterSelect, PeriodSwitch, RefreshButton } from "@/components/ui/Toolbar";
+import { EmptyNote, Panel, RankRow, StatusPipeline } from "@/components/service-modules/Panels";
+import { parcelApi, type ParcelBookingListParams } from "@/api/endpoints";
+import { useDebounced } from "@/api/useDebounced";
+import { ago, codeLabel, dateTime, duration, localized, money, num, trendOf } from "@/api/format";
+import type { ParcelCourier, ParcelStats, ParcelStatus, ServiceModulePeriod, StatusGroup } from "@/api/types";
 
-const parcelProviders = [
-  { id: "PD-101", name: "SwiftShip",      provId: "M-0461", cities: ["Cairo", "Giza"],         couriers: 18, active: 13, parcelsToday: 94,  avgDelivery: "2.1 hrs", sla: 92, rating: 4.6, status: "active"    },
-  { id: "PD-102", name: "FlashEx Egypt",  provId: "M-0462", cities: ["Cairo", "Alexandria"],   couriers: 12, active: 9,  parcelsToday: 61,  avgDelivery: "2.8 hrs", sla: 87, rating: 4.4, status: "active"    },
-  { id: "PD-103", name: "NextDay EG",     provId: "M-0463", cities: ["Cairo", "Delta"],        couriers: 22, active: 16, parcelsToday: 118, avgDelivery: "3.2 hrs", sla: 79, rating: 4.2, status: "active"    },
-  { id: "PD-104", name: "QuickBox",       provId: "M-0464", cities: ["Alexandria"],            couriers: 8,  active: 5,  parcelsToday: 39,  avgDelivery: "1.9 hrs", sla: 95, rating: 4.7, status: "active"    },
-  { id: "PD-105", name: "UrbanPack",      provId: "M-0465", cities: ["Cairo"],                 couriers: 6,  active: 0,  parcelsToday: 0,   avgDelivery: "—",       sla: 52, rating: 3.8, status: "suspended" },
+const PERIODS: { key: ServiceModulePeriod; label: string }[] = [
+  { key: "7d", label: "7 Days" },
+  { key: "30d", label: "30 Days" },
+  { key: "90d", label: "90 Days" },
+  { key: "365d", label: "12 Months" },
+  { key: "all", label: "All time" },
 ];
 
-const liveParcels = [
-  { id: "PKG-5501", provider: "SwiftShip",     sender: "Amr Tech Store",    recipient: "Sara Hassan",   weight: "1.2 kg", zone: "Dokki → Zamalek", eta: "14 min",  status: "in-transit" },
-  { id: "PKG-5500", provider: "FlashEx Egypt", sender: "Noon Egypt",        recipient: "Omar Kamal",    weight: "3.5 kg", zone: "Heliopolis → Maadi", eta: "42 min", status: "in-transit" },
-  { id: "PKG-5499", provider: "NextDay EG",    sender: "Amazon.eg",         recipient: "Nour Ali",      weight: "0.8 kg", zone: "Giza → New Cairo",   eta: "1.2 hrs", status: "in-transit" },
-  { id: "PKG-5498", provider: "QuickBox",      sender: "Private Sender",    recipient: "Layla Fouad",   weight: "2.1 kg", zone: "Alex — Sidi Gaber",  eta: "20 min",  status: "in-transit" },
-  { id: "PKG-5497", provider: "SwiftShip",     sender: "Carrefour",         recipient: "Mona Tarek",    weight: "5.0 kg", zone: "Maadi → Downtown",   eta: "—",       status: "failed"     },
-];
+export const PARCEL_STATUSES: ParcelStatus[] = ["pending", "broadcasting", "offer_accepted", "arrived_at_pickup", "picked_up", "arrived_at_dropoff", "delivered", "cancelled"];
 
-const parcelZones = [
-  { zone: "Cairo – North",   providers: 3, couriers: 18, coverage: "full"    },
-  { zone: "Cairo – South",   providers: 2, couriers: 12, coverage: "full"    },
-  { zone: "Giza",            providers: 2, couriers: 10, coverage: "full"    },
-  { zone: "Alexandria",      providers: 2, couriers: 14, coverage: "full"    },
-  { zone: "Delta Region",    providers: 1, couriers: 6,  coverage: "partial" },
-  { zone: "Upper Egypt",     providers: 0, couriers: 0,  coverage: "none"    },
-  { zone: "Red Sea Coast",   providers: 0, couriers: 0,  coverage: "none"    },
-  { zone: "North Sinai",     providers: 0, couriers: 0,  coverage: "none"    },
-];
+type Tab = "Bookings" | "Offers & stops" | "Breakdown" | "Pipeline";
 
-export function ParcelDeliveryPage({ onToast }: { onToast?: (m: string) => void }) {
-  const navigate = useNavigate();
-  const [tab, setTab] = useState("Provider Network");
-  const [pStatuses, setPStatuses] = useState<Record<string, string>>(
-    Object.fromEntries(parcelProviders.map(p => [p.id, p.status]))
-  );
+/** Courier name, or "#id" with its kind when the booking's driver can't be resolved. */
+export function courierLabel(c: ParcelCourier | null): string {
+  if (!c) return "—";
+  return c.name ?? `#${c.id}`;
+}
 
-  const notify = (msg: string) => onToast ? onToast(msg) : null;
+export function courierKind(c: ParcelCourier): string {
+  return t(c.kind === "provider" ? "Provider" : c.kind === "fleet_driver" ? "Fleet driver" : "Courier type not recorded");
+}
 
-  const activeProvs   = parcelProviders.filter(p => pStatuses[p.id] === "active").length;
-  const totalCouriers = parcelProviders.filter(p => pStatuses[p.id] === "active").reduce((a, p) => a + p.couriers, 0);
-  const activeCouriers= parcelProviders.filter(p => pStatuses[p.id] === "active").reduce((a, p) => a + p.active, 0);
-  const parcelsToday  = parcelProviders.filter(p => pStatuses[p.id] === "active").reduce((a, p) => a + p.parcelsToday, 0);
-  const failedParcels = liveParcels.filter(p => p.status === "failed").length;
+export function ParcelDeliveryPage() {
+  const [period, setPeriod] = useState<ServiceModulePeriod>("90d");
+  const [tab, setTab] = useState<Tab>("Bookings");
+  const [pickedStatus, setPickedStatus] = useState<ParcelStatus | undefined>();
+  const stats = useQuery({ queryKey: ["parcel", "stats", period], queryFn: () => parcelApi.stats(period) });
+  const s = stats.data;
+  const trendLabel = "vs previous period";
+
+  const openStatus = (status: string) => { setPickedStatus(status as ParcelStatus); setTab("Bookings"); };
 
   return (
-    <div className="space-y-4">
-      <div className="grid grid-cols-4 gap-4">
-        <KPICard title={t("Active Providers")}    value={String(activeProvs)}              sub={t("Delivery companies")}           trend="+1"     trendUp    icon={<Building2 size={15} />}  accent={C.green}  />
-        <KPICard title={t("Couriers Online")}     value={`${activeCouriers}/${totalCouriers}`} sub={t("Across all providers")}    trend="+6"     trendUp    icon={<Bike size={15} />}       accent={C.blue}   />
-        <KPICard title={t("Parcels Today")}       value={String(parcelsToday)}             sub={t("Dispatched across network")}    trend="+22%"   trendUp    icon={<Package size={15} />}    accent={C.orange} />
-        <KPICard title={t("Failed Deliveries")}   value={String(failedParcels)}            sub={t("Requiring re-dispatch")}        trend="+1"     trendUp={false} icon={<AlertTriangle size={15} />} accent={C.red} />
+    <div className="space-y-6">
+      <div className="p-3.5 rounded-2xl border flex flex-col md:flex-row items-start md:items-center justify-between gap-3"
+        style={{ background: C.card, borderColor: C.border }}>
+        <PeriodSwitch value={period} options={PERIODS} onChange={setPeriod} />
+        <RefreshButton busy={stats.isFetching} onClick={() => stats.refetch()} />
       </div>
 
-      {failedParcels > 0 && (
-        <div className="flex items-center gap-2 px-3 py-2 rounded-lg text-xs" style={{ background: C.redLight, color: C.red }}>
-          <AlertTriangle size={12} /> {failedParcels} parcel(s) marked as failed delivery — customer intervention may be required.
-        </div>
+      {stats.isPending ? <LoadingBlock label="Loading metrics…" height={130} /> : stats.isError ? (
+        <ErrorBlock error={stats.error} onRetry={() => stats.refetch()} />
+      ) : s && (
+        <>
+          <LiveStrip stats={s} onPick={openStatus} />
+          <div className="grid grid-cols-2 xl:grid-cols-4 gap-3.5">
+            <KPICard title={t("Parcel bookings")} value={num(s.totals.bookings.value)} sub={t("Created in period")}
+              {...trendOf(s.totals.bookings)} trendLabel={trendLabel} icon={<Package size={15} />} accent={C.blueMid} />
+            <KPICard title={t("Gross GMV")} value={money(s.totals.gmv.value, s.currency, true)}
+              sub={`${t("Average delivered booking")} ${money(s.totals.average_value, s.currency)}`}
+              {...trendOf(s.totals.gmv)} trendLabel={trendLabel} icon={<DollarSign size={15} />} accent={C.green} />
+            <KPICard title={t("Delivered rate")} value={s.totals.completion_rate === null ? "—" : `${s.totals.completion_rate}%`}
+              sub={`${num(s.totals.completed)} ${t("delivered")} · ${num(s.totals.cancelled)} ${t("cancelled")}`}
+              icon={<CheckCircle2 size={15} />} accent={C.purple} />
+            <KPICard title={t("Offers")} value={num(s.offers.total)}
+              sub={s.offers.offers_per_booking === null ? t("No offers in this period") : `${s.offers.offers_per_booking} ${t("per booking with offers")}`}
+              icon={<Gavel size={15} />} accent={C.orange} />
+          </div>
+          <div className="grid grid-cols-2 xl:grid-cols-6 gap-3.5">
+            <Stat label={t("Average rating")} value={s.totals.rating.average === null ? "—" : `${s.totals.rating.average.toFixed(2)} (${num(s.totals.rating.count)})`} color={C.orange} />
+            <Stat label={t("Cancellation Rate")} value={s.totals.cancellation_rate === null ? "—" : `${s.totals.cancellation_rate}%`} color={C.red} />
+            <Stat label={t("Average accepted offer")} value={money(s.offers.average_accepted_price, s.currency)} />
+            <Stat label={t("Average courier ETA")} value={duration(s.offers.average_eta_minutes)} />
+            <Stat label={t("Drop-off stops")} value={`${num(s.stops.by_status.delivered)} / ${num(s.stops.total)} ${t("delivered")}`} />
+            <Stat label={t("Instant / scheduled")} value={`${num(s.split.delivery_type.instant ?? 0)} / ${num(s.split.delivery_type.scheduled ?? 0)}`} />
+          </div>
+        </>
       )}
 
-      <div className="flex items-center justify-between">
-        <Tabs tabs={["Provider Network", "Live Parcels", "Zone Coverage"]} active={tab} onChange={setTab} />
-        <div className="flex gap-2">
-          <SearchBar placeholder={t("Search by provider, parcel ID, zone…")} />
-          <IconBtn icon={<Filter size={12} />} label={t("Filter")} />
-          <IconBtn icon={<Download size={12} />} label={t("Export")} />
+      <CountTabs value={tab} onChange={setTab} tabs={[
+        { key: "Bookings", label: "Bookings" },
+        { key: "Offers & stops", label: "Offers & stops" },
+        { key: "Breakdown", label: "Breakdown" },
+        { key: "Pipeline", label: "Pipeline" },
+      ]} />
+
+      {tab === "Bookings" && <ParcelBookingsTable key={pickedStatus ?? "all"} initialStatus={pickedStatus} stats={s} />}
+      {tab === "Offers & stops" && s && <OffersAndStops stats={s} />}
+      {tab === "Breakdown" && s && <Breakdown stats={s} />}
+      {tab === "Pipeline" && s && (
+        <div className="grid grid-cols-1 xl:grid-cols-2 gap-4">
+          <StatusPipeline subtitle="Bookings created in the selected period, by current status" pipeline={s.pipeline}
+            totals={s.totals} cancellationRate={s.totals.cancellation_rate} onPick={openStatus} />
+          <Panel title="Payment methods" subtitle="Bookings created in the selected period">
+            {Object.keys(s.split.payment_method).length === 0 ? <EmptyNote /> : (
+              Object.entries(s.split.payment_method).map(([method, n]) => (
+                <div key={method} className="flex items-center justify-between py-1.5 text-xs border-b last:border-b-0" style={{ borderColor: C.border }}>
+                  <span style={{ color: C.textPrimary }}>{codeLabel(method)}</span>
+                  <span className="font-mono" style={{ color: C.textSecondary }}>{num(n)}</span>
+                </div>
+              ))
+            )}
+          </Panel>
+        </div>
+      )}
+    </div>
+  );
+}
+
+/** Bookings open right now, by status (independent of the period). */
+function LiveStrip({ stats, onPick }: { stats: ParcelStats; onPick: (status: string) => void }) {
+  const open = stats.live.reduce((acc, l) => acc + l.count, 0);
+  return (
+    <div className="rounded-2xl border p-4" style={{ background: C.card, borderColor: C.border }}>
+      <div className="flex items-center justify-between mb-3 gap-3 flex-wrap">
+        <div className="text-sm font-bold flex items-center gap-2" style={{ color: C.textPrimary }}>
+          <span className="w-2 h-2 rounded-full" style={{ background: open > 0 ? C.green : C.textMuted }} />
+          {t("Open parcel bookings now")} <span className="font-mono">{num(open)}</span>
+        </div>
+        <div className="text-xs" style={{ color: C.textMuted }}>
+          {num(stats.offers.open_for_offers_now)} {t("open for offers")} · {num(stats.offers.waiting_first_offer_now)} {t("still without any offer")}
         </div>
       </div>
+      <div className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-6 gap-2">
+        {stats.live.map(l => (
+          <button key={l.status} onClick={() => onPick(l.status)} className="rounded-xl p-3 text-start border hover:opacity-80"
+            style={{ background: C.bg, borderColor: C.border }}>
+            <div className="flex items-center justify-between gap-2">
+              <StatusBadge status={l.status} />
+              <span className="text-lg font-bold font-mono" style={{ color: C.textPrimary }}>{num(l.count)}</span>
+            </div>
+            <div className="text-[11px] mt-1" style={{ color: C.textMuted }}>
+              {l.oldest_at ? `${t("Oldest")} ${ago(l.oldest_at)}` : t("None waiting")}
+            </div>
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+}
 
-      {tab === "Provider Network" && (
+type Group = StatusGroup | "all";
+
+function ParcelBookingsTable({ initialStatus, stats }: { initialStatus?: ParcelStatus; stats?: ParcelStats }) {
+  const navigate = useNavigate();
+  const [group, setGroup] = useState<Group>("all");
+  const [status, setStatus] = useState<ParcelStatus | "all">(initialStatus ?? "all");
+  const [deliveryType, setDeliveryType] = useState<"all" | "instant" | "scheduled">("all");
+  const [category, setCategory] = useState("all");
+  const [vehicle, setVehicle] = useState("all");
+  const [search, setSearch] = useState("");
+  const [page, setPage] = useState(1);
+  const debounced = useDebounced(search);
+  const reset = () => setPage(1);
+
+  const params: ParcelBookingListParams = {
+    status_group: group === "all" ? undefined : group,
+    status: status === "all" ? undefined : status,
+    delivery_type: deliveryType === "all" ? undefined : deliveryType,
+    category_id: category === "all" ? undefined : Number(category),
+    vehicle_type_id: vehicle === "all" ? undefined : Number(vehicle),
+    search: debounced.trim() || undefined,
+    page,
+    per_page: 20,
+  };
+  const list = useQuery({ queryKey: ["parcel", "bookings", params], queryFn: () => parcelApi.bookings(params), placeholderData: keepPreviousData });
+  const cols = 9;
+
+  return (
+    <div className="space-y-3">
+      <div className="flex items-center gap-3 flex-wrap">
+        <CountTabs value={group} onChange={v => { setGroup(v); setStatus("all"); reset(); }} tabs={[
+          { key: "all", label: "All" }, { key: "active", label: "Open" },
+          { key: "completed", label: "Delivered" }, { key: "cancelled", label: "Cancelled" },
+        ]} />
+        <FilterSelect label="Status" value={status} onChange={v => { setStatus(v); setGroup("all"); reset(); }}
+          options={[{ value: "all", label: "All statuses" }, ...PARCEL_STATUSES.map(s => ({ value: s, label: codeLabel(s) }))]} />
+        <FilterSelect label="Delivery type" value={deliveryType} onChange={v => { setDeliveryType(v); reset(); }} options={[
+          { value: "all", label: "Instant & scheduled" }, { value: "instant", label: "Instant" }, { value: "scheduled", label: "Scheduled" },
+        ]} />
+        {stats && (
+          <FilterSelect label="Category" value={category} onChange={v => { setCategory(v); reset(); }}
+            options={[{ value: "all", label: "All categories" }, ...stats.categories.map(c => ({ value: String(c.id), label: localized(c.name) }))]} />
+        )}
+        {stats && (
+          <FilterSelect label="Vehicle" value={vehicle} onChange={v => { setVehicle(v); reset(); }}
+            options={[{ value: "all", label: "All vehicles" }, ...stats.vehicle_types.map(c => ({ value: String(c.id), label: localized(c.name) }))]} />
+        )}
+        <SearchBar placeholder={t("Search by booking number, customer or phone…")} value={search} onChange={v => { setSearch(v); reset(); }} />
+        <RefreshButton busy={list.isFetching} onClick={() => list.refetch()} />
+      </div>
+      {list.isError ? <ErrorBlock error={list.error} onRetry={() => list.refetch()} /> : (
         <TableWrapper>
           <thead>
-            <tr><Th>{t("Provider ID")}</Th><Th>{t("Company")}</Th><Th>{t("Coverage Cities")}</Th><Th>{t("Couriers")}</Th><Th>{t("Online")}</Th><Th>{t("Parcels Today")}</Th><Th>{t("Avg Delivery")}</Th><Th>{t("Rating")}</Th><Th>{t("SLA")}</Th><Th>{t("Status")}</Th><Th>{t("Actions")}</Th></tr>
+            <tr>
+              <Th>{t("Booking")}</Th><Th>{t("Customer")}</Th><Th>{t("Parcel")}</Th><Th>{t("Stops")}</Th><Th>{t("Offers")}</Th>
+              <Th>{t("Courier")}</Th><Th>{t("Amount")}</Th><Th>{t("Status")}</Th><Th>{t("Created")}</Th>
+            </tr>
           </thead>
-          <tbody>
-            {parcelProviders.map(p => (
-              <tr key={p.id} className="hover:bg-slate-50/60 transition-colors">
-                <Td mono>{p.provId}</Td>
-                <Td><div className="flex items-center gap-2"><Avatar name={p.name} size={24} /><span className="font-medium">{p.name}</span></div></Td>
-                <Td><div className="flex flex-wrap gap-1">{p.cities.map(c => <ModuleTag key={c} label={c} />)}</div></Td>
-                <Td>{p.couriers}</Td>
-                <Td><span style={{ color: p.active > 0 ? C.green : C.red }}>{p.active}</span></Td>
-                <Td><span className="font-medium">{p.parcelsToday}</span></Td>
-                <Td><span className="text-xs" style={{ color: C.textSecondary }}>{p.avgDelivery}</span></Td>
-                <Td><StarRating rating={p.rating} /></Td>
-                <Td>
-                  <div className="flex items-center gap-2">
-                    <div className="h-1.5 rounded-full overflow-hidden" style={{ background: C.border, width: 48 }}>
-                      <div className="h-full rounded-full" style={{ width: `${p.sla}%`, background: p.sla >= 85 ? C.green : p.sla >= 70 ? C.orange : C.red }} />
-                    </div>
-                    <span className="text-xs font-semibold tabular-nums" style={{ color: p.sla >= 85 ? C.green : p.sla >= 70 ? C.orange : C.red }}>{p.sla}%</span>
-                  </div>
-                </Td>
-                <Td><StatusBadge status={pStatuses[p.id]} /></Td>
-                <Td>
-                  <div className="flex items-center gap-1">
-                    {p.sla < 70 && pStatuses[p.id] === "active" && (
-                      <button className="px-2 py-1 rounded text-xs" style={{ background: C.orangeLight, color: C.orange }}
-                        onClick={() => notify(`SLA warning issued to ${p.name}.`)}>{t("Warn")}</button>
-                    )}
-                    {pStatuses[p.id] === "active"
-                      ? <button className="px-2 py-1 rounded text-xs border hover:bg-red-50" style={{ borderColor: C.red, color: C.red }}
-                          onClick={() => { setPStatuses(prev => ({ ...prev, [p.id]: "suspended" })); notify(`${p.name} suspended from platform.`); }}>{t("Suspend")}</button>
-                      : <button className="px-2 py-1 rounded text-xs border hover:bg-green-50" style={{ borderColor: C.green, color: C.green }}
-                          onClick={() => { setPStatuses(prev => ({ ...prev, [p.id]: "active" })); notify(`${p.name} reinstated.`); }}>{t("Reinstate")}</button>
-                    }
-                    <button className="p-1 rounded hover:bg-gray-100" onClick={() => navigate(`/providers/registry/${p.provId}`)}><MoreHorizontal size={13} color={C.textSecondary} /></button>
-                  </div>
-                </Td>
-              </tr>
-            ))}
+          <tbody style={{ opacity: list.isPlaceholderData ? 0.6 : 1 }}>
+            {list.isPending ? Array.from({ length: 5 }).map((_, i) => <SkeletonRow key={i} cols={cols} />)
+              : list.data.data.length === 0 ? <EmptyRow cols={cols} label="No parcel bookings match these filters." />
+              : list.data.data.map(b => (
+                <tr key={b.id} className="cursor-pointer hover:bg-slate-500/5" onClick={() => navigate(`/operations/parcel-delivery/parcels/${b.id}`)}>
+                  <Td>
+                    <span className="block font-mono text-xs">{b.reference}</span>
+                    <span className="block text-xs" style={{ color: C.textMuted }}>
+                      {codeLabel(b.delivery_type)}{b.scheduled_for && <> · {dateTime(b.scheduled_for)}</>}
+                    </span>
+                  </Td>
+                  <Td>
+                    <span className="block" dir="auto">{b.customer?.name ?? "—"}</span>
+                    {b.customer?.phone && <span className="block text-xs" style={{ color: C.textMuted }} dir="ltr">{b.customer.phone}</span>}
+                  </Td>
+                  <Td>
+                    <span className="block text-xs" dir="auto">{b.category ? localized(b.category.name) : "—"}</span>
+                    <span className="block text-xs" style={{ color: C.textMuted }} dir="auto">
+                      {b.vehicle_type ? localized(b.vehicle_type.name) : "—"}{b.weight_kg !== null && <> · {b.weight_kg} {t("kg")}</>}
+                    </span>
+                  </Td>
+                  <Td mono>{num(b.stops_delivered)} / {num(b.stops)}</Td>
+                  <Td mono>{num(b.offers)}</Td>
+                  <Td>
+                    {b.courier ? <>
+                      <span className="block" dir="auto">{courierLabel(b.courier)}</span>
+                      <span className="block text-xs" style={{ color: C.textMuted }}>{courierKind(b.courier)}</span>
+                    </> : <span style={{ color: C.textMuted }}>{t("Not assigned")}</span>}
+                  </Td>
+                  <Td mono>{b.amount ? money(b.amount) : <span style={{ color: C.textMuted }}>{t("Not priced yet")}</span>}</Td>
+                  <Td><StatusBadge status={b.status} /></Td>
+                  <Td><span style={{ color: C.textMuted }}>{dateTime(b.created_at)}</span></Td>
+                </tr>
+              ))}
           </tbody>
         </TableWrapper>
       )}
+      {list.data && <Pager page={list.data.meta.current_page} lastPage={list.data.meta.last_page} total={list.data.meta.total} onChange={setPage} />}
+    </div>
+  );
+}
 
-      {tab === "Live Parcels" && (
-        <TableWrapper>
-          <thead><tr><Th>{t("Parcel ID")}</Th><Th>{t("Provider")}</Th><Th>{t("Sender")}</Th><Th>{t("Recipient")}</Th><Th>{t("Weight")}</Th><Th>{t("Route")}</Th><Th>{t("ETA")}</Th><Th>{t("Status")}</Th><Th>{t("Actions")}</Th></tr></thead>
-          <tbody>
-            {liveParcels.map(p => (
-              <tr key={p.id} className="hover:bg-slate-50/60 transition-colors">
-                <Td mono>{p.id}</Td>
-                <Td><span className="text-xs font-medium" style={{ color: C.textPrimary }}>{p.provider}</span></Td>
-                <Td><span className="text-xs">{p.sender}</span></Td>
-                <Td><div className="flex items-center gap-2"><Avatar name={p.recipient} size={22} />{p.recipient}</div></Td>
-                <Td><span className="text-xs" style={{ color: C.textSecondary }}>{p.weight}</span></Td>
-                <Td><div className="flex items-center gap-1 text-xs" style={{ color: C.textSecondary }}><MapPin size={10} />{p.zone}</div></Td>
-                <Td><span className="font-semibold" style={{ color: p.status === "failed" ? C.red : C.textPrimary }}>{p.eta}</span></Td>
-                <Td><StatusBadge status={p.status === "in-transit" ? "in-progress" : p.status} /></Td>
-                <Td>
-                  <div className="flex gap-1">
-                    <OutlineBtn small onClick={() => navigate(`/operations/parcel-delivery/parcels/${p.id}`)}>{t("Track")}</OutlineBtn>
-                    {p.status === "failed" && (
-                      <button className="px-2 py-1 rounded text-xs font-medium" style={{ background: C.orange, color: "#fff" }}
-                        onClick={() => notify(`Re-dispatch initiated for ${p.id}.`)}>{t("Re-dispatch")}</button>
-                    )}
-                  </div>
-                </Td>
-              </tr>
-            ))}
-          </tbody>
-        </TableWrapper>
-      )}
-
-      {tab === "Zone Coverage" && (
-        <div className="grid grid-cols-4 gap-3">
-          {parcelZones.map(z => {
-            const color = z.coverage === "full" ? C.green : z.coverage === "partial" ? C.orange : C.red;
-            const bg    = z.coverage === "full" ? C.greenLight : z.coverage === "partial" ? C.orangeLight : C.redLight;
-            return (
-              <div key={z.zone} className="rounded-xl border p-4" style={{ background: C.card, borderColor: color + "60" }}>
-                <div className="flex items-center justify-between mb-2">
-                  <span className="font-semibold text-sm" style={{ color: C.textPrimary }}>{z.zone}</span>
-                  <span className="w-2 h-2 rounded-full" style={{ background: color }}></span>
-                </div>
-                <div className="space-y-1 text-xs" style={{ color: C.textSecondary }}>
-                  <div className="flex justify-between"><span>{t("Providers")}</span><span className="font-medium" style={{ color: C.textPrimary }}>{z.providers}</span></div>
-                  <div className="flex justify-between"><span>{t("Active Couriers")}</span><span className="font-medium" style={{ color: z.couriers > 0 ? C.green : C.red }}>{z.couriers}</span></div>
-                </div>
-                <div className="mt-2.5 px-2 py-1 rounded-full text-center text-xs font-medium capitalize" style={{ background: bg, color }}>
-                  {z.coverage === "full" ? "✓ Full Coverage" : z.coverage === "partial" ? "⚠ Partial Coverage" : "✗ No Coverage"}
-                </div>
-              </div>
-            );
-          })}
+function OffersAndStops({ stats }: { stats: ParcelStats }) {
+  const o = stats.offers;
+  const st = stats.stops;
+  const row = (label: string, value: React.ReactNode) => (
+    <div className="flex items-center justify-between py-1.5 text-xs border-b last:border-b-0" style={{ borderColor: C.border }}>
+      <span style={{ color: C.textSecondary }}>{t(label)}</span>
+      <span className="font-mono" style={{ color: C.textPrimary }}>{value}</span>
+    </div>
+  );
+  const bars = (counts: Record<string, number>) => {
+    const max = Math.max(1, ...Object.values(counts));
+    return Object.entries(counts).map(([status, n]) => (
+      <div key={status} className="flex items-center gap-2 mb-2">
+        <div className="w-28 shrink-0"><StatusBadge status={status} /></div>
+        <div className="flex-1 h-2 rounded-full overflow-hidden" style={{ background: C.bg }}>
+          <div className="h-full rounded-full" style={{ width: `${(n / max) * 100}%`, background: C.gold }} />
         </div>
-      )}
+        <span className="w-8 text-end text-xs font-mono" style={{ color: C.textPrimary }}>{n}</span>
+      </div>
+    ));
+  };
+  return (
+    <div className="grid grid-cols-1 xl:grid-cols-2 gap-4">
+      <Panel title="Offer market" subtitle="Courier offers on bookings created in the selected period">
+        {o.total === 0 ? <EmptyNote label="No offers in this period." /> : bars(o.by_status)}
+        <div className="mt-3">
+          {row("Bookings that received offers", num(o.bookings_with_offers))}
+          {row("Offers per booking", o.offers_per_booking ?? "—")}
+          {row("Average offer", money(o.average_price, stats.currency))}
+          {row("Average accepted offer", money(o.average_accepted_price, stats.currency))}
+          {row("Average courier ETA", duration(o.average_eta_minutes))}
+          {row("Open for offers now", num(o.open_for_offers_now))}
+          {row("Still without any offer now", num(o.waiting_first_offer_now))}
+        </div>
+      </Panel>
+      <Panel title="Drop-off stops" subtitle="Stops of bookings created in the selected period">
+        {st.total === 0 ? <EmptyNote label="No stops in this period." /> : bars(st.by_status)}
+        <div className="mt-3">
+          {row("Stops", num(st.total))}
+          {row("Multi-stop bookings", num(st.multi_stop_bookings))}
+        </div>
+      </Panel>
+    </div>
+  );
+}
+
+function Breakdown({ stats }: { stats: ParcelStats }) {
+  const navigate = useNavigate();
+  const maxOf = (rows: { bookings: number }[]) => Math.max(1, ...rows.map(r => r.bookings));
+  const cur = stats.currency;
+  return (
+    <div className="grid grid-cols-1 xl:grid-cols-3 gap-4">
+      <Panel title="Categories" subtitle="By bookings in the selected period">
+        {stats.top_categories.length === 0 ? <EmptyNote /> : stats.top_categories.map((c, i) => (
+          <RankRow key={c.id ?? `none-${i}`} label={c.id === null ? t("No category") : localized(c.name)} max={maxOf(stats.top_categories)} currency={cur} {...c} />
+        ))}
+      </Panel>
+      <Panel title="Vehicle types" subtitle="By bookings in the selected period">
+        {stats.top_vehicle_types.length === 0 ? <EmptyNote /> : stats.top_vehicle_types.map((v, i) => (
+          <RankRow key={v.id ?? `none-${i}`} label={v.id === null ? t("No vehicle type") : localized(v.name)} max={maxOf(stats.top_vehicle_types)} currency={cur} {...v} />
+        ))}
+      </Panel>
+      <Panel title="Top couriers" subtitle="By assigned bookings in the selected period">
+        {stats.top_couriers.length === 0 ? <EmptyNote /> : stats.top_couriers.map(c => {
+          const link = c.kind === "provider" ? `/providers/registry/${c.id}` : c.kind === "fleet_driver" ? `/operations/food-delivery/drivers/${c.id}` : null;
+          return (
+            <div key={`${c.kind}:${c.id}`} className={link ? "cursor-pointer hover:bg-slate-500/5 rounded-lg px-1" : "px-1"} onClick={link ? () => navigate(link) : undefined}>
+              <RankRow label={courierLabel(c)} sub={courierKind(c)} max={maxOf(stats.top_couriers)} currency={cur} {...c} />
+            </div>
+          );
+        })}
+      </Panel>
     </div>
   );
 }

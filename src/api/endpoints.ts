@@ -9,6 +9,9 @@ import type {
   HandymanDetail, HandymanStats, HandymanSummary, ServiceBooking, ServiceModuleKey, ServiceModulePeriod, ServiceModuleStats,
   FoodDeliveryStats, FoodDriver, FoodDriverStatus, FoodOrder, FoodOrderStatus, FoodOrderTracking, Reservation, ReservationStatus,
   RestaurantDetail, RestaurantStats, RestaurantStatus, RestaurantSummary,
+  ParcelStats, ParcelBooking, ParcelBookingDetail, ParcelStatus, PropertyStats, PropertySummary, PropertyDetail, PropertyBooking,
+  PropertyBookingStatus, PropertyListingStatus, OccupancyPeriod, RoadsideCaptain, RoadsideCaptainDetail, RoadsideCaptainStats,
+  DeliveryDriverStats, DeliveryDriverDetail,
 } from "./types";
 
 type Data<T> = { data: T };
@@ -214,6 +217,7 @@ export const contentApi = {
 export interface ServiceBookingListParams {
   status_group?: StatusGroup;
   status?: string;
+  provider_id?: number;
   search?: string;
   from?: string;
   to?: string;
@@ -269,6 +273,8 @@ export const foodDeliveryApi = {
   tracking: (id: number | string) => api<Data<FoodOrderTracking>>(`/food-delivery/orders/${id}`).then(r => r.data),
   drivers: (params: { status?: FoodDriverStatus; restaurant_id?: number; search?: string; page?: number; per_page?: number }) =>
     api<Paginated<FoodDriver>>("/food-delivery/drivers", { query: { ...params } }),
+  driverStats: () => api<Data<DeliveryDriverStats>>("/food-delivery/drivers/stats").then(r => r.data),
+  driver: (id: number | string) => api<Data<DeliveryDriverDetail>>(`/food-delivery/drivers/${id}`).then(r => r.data),
 };
 
 export interface ReservationListParams {
@@ -289,4 +295,54 @@ export const restaurantsApi = {
     api<Paginated<RestaurantSummary>>("/restaurants", { query: { ...params } }),
   get: (id: number | string) => api<Data<RestaurantDetail>>(`/restaurants/${id}`).then(r => r.data),
   reservations: (params: ReservationListParams) => api<Paginated<Reservation>>("/restaurants/reservations", { query: { ...params } }),
+};
+
+// ── Parcel delivery, property rentals & roadside ────────────────────────
+export interface ParcelBookingListParams {
+  status?: ParcelStatus;
+  status_group?: StatusGroup;
+  delivery_type?: "instant" | "scheduled";
+  category_id?: number;
+  vehicle_type_id?: number;
+  payment_method?: string;
+  search?: string;
+  from?: string;
+  to?: string;
+  sort?: "newest" | "oldest";
+  page?: number;
+  per_page?: number;
+}
+
+export const parcelApi = {
+  stats: (period: ServiceModulePeriod) => api<Data<ParcelStats>>("/parcel-delivery/stats", { query: { period } }).then(r => r.data),
+  bookings: (params: ParcelBookingListParams) => api<Paginated<ParcelBooking>>("/parcel-delivery/bookings", { query: { ...params } }),
+  get: (id: number | string) => api<Data<ParcelBookingDetail>>(`/parcel-delivery/bookings/${id}`).then(r => r.data),
+};
+
+export interface PropertyBookingListParams {
+  property_id?: number;
+  status?: PropertyBookingStatus;
+  status_group?: StatusGroup;
+  when?: "upcoming" | "in_house" | "past";
+  search?: string;
+  from?: string;
+  to?: string;
+  sort?: "newest" | "oldest" | "check_in";
+  page?: number;
+  per_page?: number;
+}
+
+export const propertiesApi = {
+  stats: (period: ServiceModulePeriod) => api<Data<PropertyStats>>("/properties/stats", { query: { period } }).then(r => r.data),
+  list: (params: { status?: PropertyListingStatus; type_id?: number; city?: string; search?: string; sort?: "newest" | "oldest" | "price" | "bookings"; period?: OccupancyPeriod; page?: number; per_page?: number }) =>
+    api<Paginated<PropertySummary>>("/properties", { query: { ...params } }),
+  get: (id: number | string, period: OccupancyPeriod) => api<Data<PropertyDetail>>(`/properties/${id}`, { query: { period } }).then(r => r.data),
+  bookings: (params: PropertyBookingListParams) => api<Paginated<PropertyBooking>>("/properties/bookings", { query: { ...params } }),
+};
+
+export const roadsideApi = {
+  captainStats: () => api<Data<RoadsideCaptainStats>>("/roadside/captains/stats").then(r => r.data),
+  captains: (params: { online?: 0 | 1; search?: string; page?: number; per_page?: number }) =>
+    api<Paginated<RoadsideCaptain>>("/roadside/captains", { query: { ...params } }),
+  captain: (id: number | string) => api<Data<RoadsideCaptainDetail>>(`/roadside/captains/${id}`).then(r => r.data),
 };

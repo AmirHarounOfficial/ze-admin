@@ -1,4 +1,4 @@
-// Paged, filterable list of food delivery orders (all orders, or one restaurant's).
+// Paged, filterable list of food delivery orders (all orders, or one restaurant's or driver's).
 import React, { useState } from "react";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { Bike, ShoppingBag } from "lucide-react";
@@ -17,9 +17,11 @@ type Group = StatusGroup | "all";
 
 export const FOOD_ORDER_STATUSES: FoodOrderStatus[] = ["new", "preparing", "ready", "delivering", "completed", "rejected", "cancelled"];
 
-export function FoodOrdersTable({ restaurantId, restaurants, initialStatus, onOpen }: {
+export function FoodOrdersTable({ restaurantId, driverId, restaurants, initialStatus, onOpen }: {
   /** Fixed restaurant (restaurant detail page); hides the restaurant filter. */
   restaurantId?: number;
+  /** Fixed driver (driver detail page). */
+  driverId?: number;
   /** Options for the restaurant filter. */
   restaurants?: RestaurantRef[];
   initialStatus?: FoodOrderStatus;
@@ -37,6 +39,7 @@ export function FoodOrdersTable({ restaurantId, restaurants, initialStatus, onOp
     status_group: group === "all" ? undefined : group,
     status: status === "all" ? undefined : status,
     restaurant_id: restaurantId ?? (restaurant === "all" ? undefined : Number(restaurant)),
+    driver_id: driverId,
     type: type === "all" ? undefined : type,
     search: debounced.trim() || undefined,
     page,
