@@ -15,6 +15,7 @@ import type {
   AccessAdmin, AccessOverview, AccessRole, AuditEntry, AuditEntryDetail, AuditListParams, AuditMeta, GeneralSettingsInput,
   IntegrationsOverview, SecurityOverview, SystemSettings,
   CoverageGrid, CoverageMap, IncidentPage, IncidentSeverity, IncidentType, LiveMap, ServiceQuality,
+  ComplianceCheck, ComplianceProvider, ComplianceSummary, FeedbackInsights, SupportAnalytics, SupportPeriod, Workforce, WorkforcePeriod,
   AdminActivityPage, AffiliateProgram, MarketerDetail, MarketerStats, MarketerStatus, MarketerSubscriberRow, MarketerSummary, MarketerType,
 } from "./types";
 
@@ -93,9 +94,23 @@ export interface ProviderListParams {
 
 export type ProviderAction = "approve" | "reject" | "suspend" | "reactivate";
 
+export interface ComplianceListParams {
+  status?: ProviderStatus;
+  role?: string;
+  failing?: ComplianceCheck | "any";
+  search?: string;
+  sort?: "score" | "newest";
+  page?: number;
+  per_page?: number;
+}
+
 export const providersApi = {
   list: (params: ProviderListParams) => api<Paginated<ProviderSummary>>("/providers", { query: { ...params } }),
   stats: () => api<Data<ProviderStats>>("/providers/stats").then(r => r.data),
+  compliance: () => api<Data<ComplianceSummary>>("/providers/compliance").then(r => r.data),
+  complianceProviders: (params: ComplianceListParams) =>
+    api<Paginated<ComplianceProvider>>("/providers/compliance/providers", { query: { ...params } }),
+  workforce: (period: WorkforcePeriod) => api<Data<Workforce>>("/providers/workforce", { query: { period } }).then(r => r.data),
   get: (id: number | string) => api<Data<ProviderDetail>>(`/providers/${id}`).then(r => r.data),
   changeStatus: (id: number | string, action: ProviderAction, reason?: string) =>
     api<Data<ProviderSummary>>(`/providers/${id}/${action}`, { method: "POST", body: reason ? { reason } : {} }).then(r => r.data),
@@ -174,6 +189,7 @@ export interface TicketListParams {
 
 export const supportApi = {
   stats: () => api<Data<SupportStats>>("/support/stats").then(r => r.data),
+  analytics: (period: SupportPeriod) => api<Data<SupportAnalytics>>("/support/analytics", { query: { period } }).then(r => r.data),
   tickets: (params: TicketListParams) => api<Paginated<SupportTicket>>("/support/tickets", { query: { ...params } }),
   ticket: (id: number | string) => api<Data<TicketDetail>>(`/support/tickets/${id}`).then(r => r.data),
   reply: (id: number, message: string) =>
@@ -225,6 +241,8 @@ export const contentApi = {
   reviews: (params: ReviewListParams) =>
     api<Paginated<Review>>("/content/reviews", { query: { ...params, with_comment: params.with_comment ? 1 : undefined } }),
   reviewStats: () => api<Data<ReviewStats>>("/content/reviews/stats").then(r => r.data),
+  reviewInsights: (period: ServiceModulePeriod) =>
+    api<Data<FeedbackInsights>>("/content/reviews/insights", { query: { period } }).then(r => r.data),
   deleteReview: (source: ReviewSource, id: number, reason: string) =>
     api<Data<{ deleted: boolean }>>(`/content/reviews/${source}/${id}`, { method: "DELETE", body: { reason } }),
   setReviewVisibility: (id: number, action: "hide" | "show", reason?: string) =>

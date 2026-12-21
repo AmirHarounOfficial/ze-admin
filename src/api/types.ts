@@ -1374,3 +1374,137 @@ export interface ServiceQuality {
   categories: { id: number; name: Localized | null; vertical: OpsVertical; average: number | null; count: number; low: number }[];
   providers: { lowest_rated: QualityProvider[]; most_cancelled: QualityProvider[] };
 }
+
+// ── Compliance, workforce, support desk and feedback analytics (phase 7b) ──
+export type ComplianceCheck = "national_id" | "identity_docs" | "company_docs" | "module_docs" | "no_expired_docs" | "rating" | "cancellations";
+
+export interface ComplianceSummary {
+  rules: { min_reviews: number; min_rating: number; min_bookings: number; max_cancel_rate: number; expiring_days: number; window_days: number };
+  providers: {
+    total: number;
+    by_status: Partial<Record<ProviderStatus, number>>;
+    average_score: number | null;
+    bands: { full: number; partial: number; low: number };
+    all_passed: number;
+  };
+  checks: { key: ComplianceCheck; applicable: number; failing: number }[];
+  documents: {
+    required_types: number;
+    module_requirements: number;
+    uploaded: number;
+    by_status: Record<string, number>;
+    expired: number;
+    expiring_soon: number;
+    module_applications: Record<string, number>;
+  };
+  drivers: {
+    total: number;
+    approval: Record<string, number>;
+    documents: Record<string, number>;
+    documents_expired: number;
+    documents_expiring_soon: number;
+  };
+  expiring: {
+    owner: "provider" | "driver"; owner_id: number; name: string | null; document: string; status: string;
+    expires_at: string; days_left: number;
+  }[];
+  decisions: {
+    id: number; action: string; provider: { id: number; name: string | null } | null; reason: string | null;
+    admin: string | null; created_at: string | null;
+  }[];
+}
+
+export interface ComplianceProvider {
+  id: number;
+  name: string;
+  role: string | null;
+  status: ProviderStatus;
+  reject_reason: string | null;
+  image_url: string | null;
+  city: string | null;
+  created_at: string | null;
+  /** null = the check does not apply to this provider. */
+  checks: Record<ComplianceCheck, boolean | null>;
+  failing: ComplianceCheck[];
+  score: number | null;
+  documents: { uploaded: number; required: number; missing: number; expired: number };
+  rating: { average: number | null; count: number };
+  closed_bookings: number;
+  cancellation_rate: number | null;
+}
+
+export type WorkforcePeriod = "7d" | "30d" | "90d" | "365d";
+export type WorkforceRole = "company" | "freelance" | "handyman" | "provider" | "other";
+
+export interface WorkforcePerformer {
+  id: number; name: string; role: string | null; status: ProviderStatus; company_id: number | null; city: string | null;
+  jobs: number; completed: number; cancelled: number; open: number; completion_rate: number | null;
+  rating: { average: number | null; count: number };
+}
+
+export interface Workforce {
+  period: { key: WorkforcePeriod; from: string; to: string };
+  totals: { providers: number; active: number; by_status: Record<ProviderStatus, number>; new_in_period: number };
+  roles: ({ role: WorkforceRole; total: number } & Record<ProviderStatus, number>)[];
+  availability: {
+    active: number; available_today: number; available_tomorrow: number; with_schedule: number;
+    scheduled_today: number; scheduled_tomorrow: number; today: string;
+    by_weekday: { day: string; providers: number }[];
+  };
+  utilization: {
+    active: number; with_open_jobs: number; with_jobs_today: number; open_jobs: number; open_jobs_today: number;
+    unassigned_open_jobs: number; by_role: { role: WorkforceRole; active: number; busy: number }[];
+  };
+  modules: { id: number; name: Localized; providers: number }[];
+  bucket: "day" | "week" | "month";
+  signups: ({ bucket: string; drivers: number } & Record<WorkforceRole, number>)[];
+  performers: {
+    jobs_in_period: number; completed_in_period: number; active_with_jobs: number; jobs_per_active_provider: number | null;
+    top: WorkforcePerformer[]; lowest_completion: WorkforcePerformer[]; idle_count: number; idle: WorkforcePerformer[];
+  };
+}
+
+export type SupportPeriod = "7d" | "30d" | "90d" | "365d";
+
+export interface SupportAnalytics {
+  period: { key: SupportPeriod; from: string; to: string };
+  bucket: "day" | "week" | "month";
+  totals: {
+    tickets_opened: number; tickets_active: number; customer_messages: number; agent_replies: number;
+    closes: number; reopens: number; reopen_rate: number | null; chats_started: number; chat_messages: number;
+  };
+  volume: { bucket: string; tickets: number; customer_messages: number; agent_replies: number; chats: number; chat_messages: number }[];
+  first_response: {
+    tickets: number; answered: number; unanswered: number; median_minutes: number | null; p90_minutes: number | null;
+    distribution: { key: "under_15m" | "under_1h" | "under_4h" | "under_24h" | "over_24h"; count: number }[];
+  };
+  agents: {
+    id: number; name: string; active: boolean; replies: number; tickets_replied: number; closed: number; reopened: number;
+    assigned: number; open_tickets: number; last_login_at: string | null;
+  }[];
+  customers: { id: number; name: string | null; messages: number; tickets: number; last_at: string | null }[];
+}
+
+export type FeedbackReason = "delay" | "no_show" | "behaviour" | "quality" | "wrong_order" | "cleanliness" | "price";
+
+export interface FeedbackInsights {
+  period: { key: ServiceModulePeriod; from: string | null; to: string };
+  ratings: {
+    average: number | null; count: number; low: number; commented: number;
+    previous_average: number | null; previous_count: number | null; previous_low: number | null;
+  };
+  replies: { sources: ReviewSource[]; reviews: number; replied: number };
+  distribution: { stars: number; count: number; by_source: Record<ReviewSource, number> }[];
+  sources: { source: ReviewSource; average: number | null; count: number; low: number; commented: number; previous_average: number | null }[];
+  bucket: "day" | "week" | "month";
+  trend: { bucket: string; average: number; count: number; low: number; by_source: Partial<Record<ReviewSource, { average: number | null; count: number }>> }[];
+  services_by_module: { module_id: number | null; name: Localized | null; average: number | null; count: number; low: number }[];
+  reasons: {
+    scanned: number; with_comment: number; no_comment: number; unmatched: number;
+    groups: { key: FeedbackReason; count: number; keywords: string[] }[];
+  };
+  providers: {
+    id: number; name: string | null; sources: ReviewSource[]; average: number | null; count: number; low: number;
+    low_share: number | null; last_low_at: string | null;
+  }[];
+}

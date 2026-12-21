@@ -55,6 +55,7 @@ export function StatusBadge({ status }: { status: string }) {
     no_show:          { bg: C.redLight,    text: C.red,       label: "No Show" },
     not_attend:       { bg: C.redLight,    text: C.red,       label: "No Show" },
     expired:          { bg: C.redLight,    text: C.red,       label: "Expired" },
+    required:         { bg: C.orangeLight, text: C.orange,    label: "Required" },
     credit:           { bg: C.greenLight,  text: C.greenText, label: "Credit" },
     debit:            { bg: C.redLight,    text: C.red,       label: "Debit" },
     // Support ticket statuses (derived by the admin API)
