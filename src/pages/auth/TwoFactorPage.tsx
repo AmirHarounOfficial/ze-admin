@@ -3,6 +3,9 @@ import { useNavigate, useSearchParams } from "react-router";
 import { Shield, AlertCircle, RefreshCw, CheckCircle2, ChevronLeft, Globe } from "lucide-react";
 import { C, _lang, setLang, applyTheme } from "@/theme";
 import { t } from "@/i18n";
+import { authApi } from "@/api/endpoints";
+import { ApiError } from "@/api/client";
+import { session } from "@/api/session";
 import { ImageWithFallback } from "@/app/components/figma/ImageWithFallback";
 import zeTimeLogo from "@/imports/ZETIME_Logo_Symbol.png";
 
@@ -18,7 +21,13 @@ export function TwoFactorPage({
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const [lang, setLangState] = useState<"en" | "ar">(_lang);
-  const email = initialEmail || searchParams.get("email") || "admin@zetime.io";
+  const challenge = session.getChallenge();
+  const email = initialEmail || challenge?.email || searchParams.get("email") || "";
+
+  // No pending sign-in (e.g. the page was opened directly): start again.
+  useEffect(() => {
+    if (!session.getChallenge()) navigate("/login", { replace: true });
+  }, [navigate]);
   const [digits, setDigits] = useState(["", "", "", "", "", ""]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
@@ -85,30 +94,35 @@ export function TwoFactorPage({
     const code = digits.join("");
     if (code.length < 6) { setError("Enter all 6 digits from your authenticator app."); return; }
     if (totp <= 2) { setError("Code is about to expire — wait for the next code."); return; }
+    const pending = session.getChallenge();
+    if (!pending) { navigate("/login", { replace: true }); return; }
     setLoading(true);
     setError("");
-    setTimeout(() => {
-      setLoading(false);
-      try {
-        localStorage.setItem("zetime_auth", "true");
-      } catch {}
-      if (onSuccess) onSuccess();
-      else navigate("/overview", { replace: true });
-    }, 1100);
+    authApi.verifyTwoFactor(pending.token, code)
+      .then(result => {
+        if (result.requires_two_factor) throw new Error("Unexpected two-factor response.");
+        session.clearChallenge();
+        session.setToken(result.access_token);
+        session.setAdmin(result.admin);
+        if (onSuccess) onSuccess();
+        else navigate("/overview", { replace: true });
+      })
+      .catch(err => {
+        if (err instanceof ApiError && err.code === "challenge_expired") {
+          session.clearChallenge();
+          navigate("/login", { replace: true });
+          return;
+        }
+        setError(err instanceof ApiError ? t(err.message) : t("Something went wrong"));
+        setDigits(["", "", "", "", "", ""]);
+        inputRefs.current[0]?.focus();
+      })
+      .finally(() => setLoading(false));
   }
 
   function handleRecoveryVerify() {
-    if (recoveryCode.trim().length < 8) { setError("Enter a valid recovery code."); return; }
-    setLoading(true);
-    setError("");
-    setTimeout(() => {
-      setLoading(false);
-      try {
-        localStorage.setItem("zetime_auth", "true");
-      } catch {}
-      if (onSuccess) onSuccess();
-      else navigate("/overview", { replace: true });
-    }, 1100);
+    // The admin API has no recovery codes yet: a super admin resets 2FA instead.
+    setError(t("Recovery codes are not available yet. Ask a super admin to reset your two-factor authentication."));
   }
 
   const allFilled = digits.every(d => d !== "");
