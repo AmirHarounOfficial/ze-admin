@@ -27,7 +27,11 @@ export type Permission =
   | "dashboard.content.view"
   | "dashboard.content.reviews.manage"
   | "dashboard.content.banners.manage"
-  | "dashboard.content.translations.manage";
+  | "dashboard.content.translations.manage"
+  | "dashboard.system.view"
+  | "dashboard.system.audit.view"
+  | "dashboard.system.settings.manage"
+  | "dashboard.system.access.manage";
 
 export interface AdminProfile {
   id: number;
@@ -1083,4 +1087,151 @@ export interface AdminActivityPage extends Paginated<AdminActivity> {
   meta: Paginated<AdminActivity>["meta"] & {
     stats: { actions_total: number; actions_30d: number; logins_30d: number; distinct_ips_30d: number };
   };
+}
+
+// ── System: audit log ───────────────────────────────────────────────────
+export interface AuditEntry {
+  id: number;
+  action: string;
+  admin: { id: number; name: string | null; email: string | null };
+  subject_type: string | null;
+  subject_id: number | null;
+  has_payload: boolean;
+  ip: string | null;
+  created_at: string | null;
+}
+
+export interface AuditEntryDetail extends AuditEntry {
+  payload: Record<string, unknown> | null;
+}
+
+export interface AuditMeta {
+  stats: { total: number; last_24h: number; last_7d: number; writes_7d: number; admins_7d: number; first_at: string | null };
+  admins: { id: number; name: string; email: string; deleted: boolean; total: number }[];
+  action_groups: { group: string; total: number; actions: { action: string; total: number }[] }[];
+  subject_types: string[];
+  failed_logins_logged: boolean;
+}
+
+export interface AuditListParams {
+  admin_id?: number;
+  action?: string;
+  subject_type?: string;
+  from?: string;
+  to?: string;
+  search?: string;
+  page?: number;
+  per_page?: number;
+}
+
+// ── System: access control ──────────────────────────────────────────────
+export interface AccessPermission { name: string; area: string; label: Localized; known: boolean }
+
+export interface AccessRole {
+  id: number;
+  name: string;
+  description: string | null;
+  status: boolean;
+  is_super: boolean;
+  permissions: string[];
+  admins_count: number;
+  created_at: string | null;
+}
+
+export interface AccessAdmin {
+  id: number;
+  name: string;
+  email: string;
+  roles: string[];
+  is_super_admin: boolean;
+  is_active: boolean;
+  two_factor_enabled: boolean;
+  last_login_at: string | null;
+  last_login_ip: string | null;
+  password_changed_at: string | null;
+  created_at: string | null;
+}
+
+export interface AccessOverview {
+  permissions: AccessPermission[];
+  roles: AccessRole[];
+  admins: AccessAdmin[];
+  rules: { super_role: string; me: number; i_am_super_admin: boolean; active_super_admins: number; password_min: number };
+}
+
+// ── System: settings ────────────────────────────────────────────────────
+export interface GeneralSettings {
+  app_name: string | null;
+  email: string | null;
+  contact_number: string | null;
+  timezone: string | null;
+  default_language: string | null;
+  currency: string | null;
+  logo_url: string | null;
+  icon_url: string | null;
+  updated_at: string | null;
+}
+
+export type GeneralSettingsInput = Pick<GeneralSettings, "app_name" | "email" | "contact_number" | "timezone" | "default_language" | "currency">;
+
+export interface SystemSettings {
+  general: GeneralSettings;
+  platform: {
+    support_phone: string | null;
+    support_email: string | null;
+    minimum_document_validity_days: number | null;
+    provider_phone_registration_enabled: boolean;
+    delivery_km_price: number | null;
+    street_assistant_module: { id: number; name: Localized } | null;
+  };
+  finance: { tax_percentage: number; service_fee_percentage: number; payout_frequency: string; payout_processing_days: number };
+  modules: { id: number; name: Localized; is_active: boolean }[];
+  provider_settings: { table: string; label: string; rows: number }[];
+  options: { timezones: string[]; languages: string[] };
+}
+
+// ── System: integrations ────────────────────────────────────────────────
+export interface IntegrationStatus {
+  key: string;
+  category: string;
+  name: string;
+  purpose: string;
+  configured: boolean;
+  details: { label: string; value: string | null }[];
+}
+
+export interface IntegrationsOverview {
+  environment: string;
+  summary: { total: number; configured: number; not_configured: number };
+  integrations: IntegrationStatus[];
+  payments: { gateway_configured: boolean; note: string; methods_used: { method: string; total: number }[] };
+}
+
+// ── System: security ────────────────────────────────────────────────────
+export type SecurityFlag = "no_2fa" | "never_signed_in" | "dormant" | "old_password" | "no_role";
+
+export interface SecurityAdminRow extends AccessAdmin {
+  password_age_days: number | null;
+  flags: SecurityFlag[];
+}
+
+export interface SecurityLogEntry {
+  id: number;
+  action?: string;
+  admin: { id: number; name: string | null };
+  subject_type?: string | null;
+  subject_id?: number | null;
+  ip: string | null;
+  created_at: string | null;
+}
+
+export interface SecurityOverview {
+  admins: {
+    total: number; active: number; inactive: number; super_admins: number; without_2fa: number;
+    never_signed_in: number; dormant: number; old_password: number; without_role: number;
+  };
+  logins: { last_24h: number; last_7d: number; last_30d: number; distinct_ips_30d: number; failed_logged: boolean; recent: SecurityLogEntry[] };
+  sensitive: { last_30d: number; by_action_30d: { action: string; total: number }[]; recent: SecurityLogEntry[] };
+  policy: { password_max_age_days: number; dormant_after_days: number; access_token_hours: number };
+  admin_list: SecurityAdminRow[];
 }

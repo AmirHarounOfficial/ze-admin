@@ -1,111 +1,108 @@
-import React, { useState } from "react";
-import { useOutletContext } from "react-router";
+// Read-only status of third-party integrations, derived from the backend config. The API never
+// returns keys or secrets — only whether they are set and non-secret identifiers.
+import React from "react";
+import { useQuery } from "@tanstack/react-query";
+import { Bell, Cloud, CreditCard, Globe, Languages, Lock, Mail, Map as MapIcon, MessageSquare, Radio, Server, Hash, CheckCircle2, XCircle } from "lucide-react";
 import { C } from "@/theme";
 import { t } from "@/i18n";
-import { RootCtx } from "@/types";
-import { Stat, Tabs, StatusBadge, OutlineBtn } from "@/components/ui/CommonUI";
+import { Stat } from "@/components/ui/CommonUI";
+import { ErrorBlock, LoadingBlock } from "@/components/ui/DataStates";
+import { RefreshButton } from "@/components/ui/Toolbar";
+import { systemApi } from "@/api/endpoints";
+import { num } from "@/api/format";
+import type { IntegrationStatus } from "@/api/types";
 
-const integrationList = [
-  { id: "INT-001", name: "Paymob",         category: "Payment Gateway",  status: "active",   lastSync: "2 min ago",   logo: "P" },
-  { id: "INT-002", name: "Vodafone Cash",  category: "Mobile Wallet",    status: "active",   lastSync: "5 min ago",   logo: "V" },
-  { id: "INT-003", name: "EgyPay",         category: "Payment Gateway",  status: "active",   lastSync: "12 min ago",  logo: "E" },
-  { id: "INT-004", name: "Google Maps",    category: "Maps & Routing",   status: "active",   lastSync: "1 min ago",   logo: "G" },
-  { id: "INT-005", name: "Firebase SMS",   category: "Notifications",    status: "active",   lastSync: "8 min ago",   logo: "F" },
-  { id: "INT-006", name: "Twilio",         category: "SMS & Voice",      status: "inactive", lastSync: "2 days ago",  logo: "T" },
-  { id: "INT-007", name: "Elastic Email",  category: "Email Delivery",   status: "active",   lastSync: "30 min ago",  logo: "E" },
-  { id: "INT-008", name: "Sentry",         category: "Error Tracking",   status: "active",   lastSync: "1 min ago",   logo: "S" },
-];
+const CATEGORY_ICONS: Record<string, React.ReactNode> = {
+  push: <Bell size={15} />, realtime: <Radio size={15} />, sms: <MessageSquare size={15} />, email: <Mail size={15} />,
+  maps: <MapIcon size={15} />, auth: <Lock size={15} />, content: <Languages size={15} />, finance: <Globe size={15} />,
+  infrastructure: <Server size={15} />, monitoring: <Hash size={15} />,
+};
 
-const apiKeys = [
-  { label: "Platform API Key",      value: "zt_live_sk_4f8a2c1d9e7b3a6f",  env: "Production" },
-  { label: "Webhook Secret",        value: "whsec_8k2p9x1m4q7n3r5v",       env: "Production" },
-  { label: "Maps API Key",          value: "AIzaSyB4k8x2p1n9m3q7r5v6w",    env: "Shared"     },
-  { label: "Push Notification Key", value: "AAAA8Bk2x:APA91bN4q7r5v6w3p",  env: "Production" },
-];
+const CATEGORY_LABELS: Record<string, string> = {
+  push: "Push notifications", realtime: "Real-time", sms: "SMS & WhatsApp", email: "Email", maps: "Maps & routing",
+  auth: "Sign-in", content: "Content", finance: "Currency", infrastructure: "Infrastructure", monitoring: "Monitoring",
+};
 
 export function IntegrationsPage() {
-  const { showToast } = useOutletContext<RootCtx>();
-  const [intStatuses, setIntStatuses] = useState<Record<string, string>>({});
-  const [tab, setTab] = useState("Integrations");
+  const q = useQuery({ queryKey: ["system", "integrations"], queryFn: systemApi.integrations });
 
-  function getStatus(i: typeof integrationList[0]) {
-    return intStatuses[i.id] ?? i.status;
-  }
+  if (q.isPending) return <LoadingBlock />;
+  if (q.isError) return <ErrorBlock error={q.error} onRetry={() => q.refetch()} />;
+  const d = q.data;
 
   return (
     <div className="space-y-5">
-      <div className="grid grid-cols-4 gap-4">
-        <Stat label={t("Active Integrations")}   value={integrationList.filter(i => (intStatuses[i.id] ?? i.status) === "active").length}   color={C.green} />
-        <Stat label={t("Inactive")}              value={integrationList.filter(i => (intStatuses[i.id] ?? i.status) === "inactive").length} color={C.orange} />
-        <Stat label={t("API Keys")}              value={apiKeys.length} />
-        <Stat label={t("Avg Sync Interval")}     value="5 min" />
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+        <Stat label={t("Integrations checked")} value={d.summary.total} />
+        <Stat label={t("Configured")} value={d.summary.configured} color={C.green} />
+        <Stat label={t("Not configured")} value={d.summary.not_configured} color={C.orange} />
+        <Stat label={t("Server environment")} value={d.environment} />
       </div>
 
-      <Tabs tabs={["Integrations", "API Keys & Secrets", "Webhooks"]} active={tab} onChange={setTab} />
-
-      {tab === "Integrations" && (
-        <div className="grid grid-cols-2 gap-4">
-          {integrationList.map(int => {
-            const status = getStatus(int);
-            return (
-              <div key={int.id} className="rounded-xl border p-4 flex items-center gap-4" style={{ background: C.card, borderColor: C.border }}>
-                <div className="w-10 h-10 rounded-lg flex items-center justify-center text-sm font-bold shrink-0"
-                  style={{ background: C.bg, border: `1px solid ${C.border}`, color: C.textSecondary }}>
-                  {int.logo}
-                </div>
-                <div className="flex-1 min-w-0">
-                  <div className="flex items-center gap-2">
-                    <span className="text-sm font-semibold" style={{ color: C.textPrimary }}>{int.name}</span>
-                    <StatusBadge status={status} />
-                  </div>
-                  <div className="text-xs mt-0.5" style={{ color: C.textMuted }}>{int.category} · Synced {int.lastSync}</div>
-                </div>
-                <div className="flex gap-1.5">
-                  <OutlineBtn small onClick={() => showToast(`${int.name} configuration opened.`)}>{t("Configure")}</OutlineBtn>
-                  {status === "active" ? (
-                    <button className="text-xs px-2.5 py-1 rounded font-medium"
-                      style={{ background: C.redLight, color: C.red }}
-                      onClick={() => { setIntStatuses(s => ({ ...s, [int.id]: "inactive" })); showToast(`${int.name} disabled.`); }}>{t("Disable")}</button>
-                  ) : (
-                    <button className="text-xs px-2.5 py-1 rounded font-medium"
-                      style={{ background: C.greenLight, color: C.green }}
-                      onClick={() => { setIntStatuses(s => ({ ...s, [int.id]: "active" })); showToast(`${int.name} enabled.`); }}>{t("Enable")}</button>
-                  )}
-                </div>
-              </div>
-            );
-          })}
+      <div className="flex items-center justify-between gap-3">
+        <div className="flex items-center gap-2 text-xs px-4 py-2.5 rounded-xl border flex-1" style={{ background: C.bg, borderColor: C.border, color: C.textSecondary }}>
+          <Lock size={14} className="shrink-0" />
+          {t("Read from the server configuration. Keys and secrets are never shown; they are changed in the server environment, not here. No test messages are sent.")}
         </div>
-      )}
+        <RefreshButton busy={q.isFetching} onClick={() => q.refetch()} />
+      </div>
 
-      {tab === "API Keys & Secrets" && (
-        <div className="rounded-xl border overflow-hidden" style={{ background: C.card, borderColor: C.border }}>
-          <div className="px-5 py-3.5 border-b text-sm font-semibold" style={{ borderColor: C.border, color: C.textPrimary }}>{t("API Key Credentials")}</div>
-          <div className="p-5 space-y-4">
-            {apiKeys.map(k => (
-              <div key={k.label} className="flex items-center justify-between py-2 border-b last:border-b-0" style={{ borderColor: C.border }}>
-                <div>
-                  <div className="text-sm font-medium" style={{ color: C.textPrimary }}>{k.label}</div>
-                  <div className="text-xs" style={{ color: C.textMuted }}>Environment: {k.env}</div>
-                </div>
-                <div className="flex items-center gap-2">
-                  <code className="text-xs px-2.5 py-1 rounded font-mono" style={{ background: C.bg, color: C.textSecondary }}>{k.value}</code>
-                  <OutlineBtn small onClick={() => showToast(`${k.label} copied to clipboard.`)}>{t("Copy")}</OutlineBtn>
-                </div>
-              </div>
-            ))}
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+        {d.integrations.map(i => <IntegrationCard key={i.key} item={i} />)}
+
+        <div className="rounded-xl border p-4 space-y-2" style={{ background: C.card, borderColor: C.border }}>
+          <div className="flex items-center gap-3">
+            <div className="w-9 h-9 rounded-lg flex items-center justify-center" style={{ background: C.bg, color: C.textSecondary }}><CreditCard size={15} /></div>
+            <div className="flex-1">
+              <div className="text-sm font-semibold" style={{ color: C.textPrimary }}>{t("Online payments")}</div>
+              <div className="text-[11px]" style={{ color: C.textMuted }}>{t("Payments")}</div>
+            </div>
+            <Configured ok={d.payments.gateway_configured} />
+          </div>
+          <p className="text-xs" style={{ color: C.textSecondary }}>{t(d.payments.note)}</p>
+          <div className="text-xs" style={{ color: C.textSecondary }}>
+            {t("Payment methods recorded on service payments:")}{" "}
+            {d.payments.methods_used.length
+              ? d.payments.methods_used.map(m => <span key={m.method} className="font-mono me-2" style={{ color: C.textPrimary }}>{m.method} ({num(m.total)})</span>)
+              : <span style={{ color: C.textMuted }}>{t("none yet")}</span>}
           </div>
         </div>
-      )}
+      </div>
+    </div>
+  );
+}
 
-      {tab === "Webhooks" && (
-        <div className="rounded-xl border p-6 text-center" style={{ background: C.card, borderColor: C.border }}>
-          <div className="text-sm font-semibold mb-1" style={{ color: C.textPrimary }}>{t("Active Webhooks")}</div>
-          <div className="text-xs max-w-md mx-auto" style={{ color: C.textMuted }}>
-            Webhooks push real-time event notifications to external services. 4 webhooks registered.
-          </div>
+function Configured({ ok }: { ok: boolean }) {
+  return ok
+    ? <span className="inline-flex items-center gap-1 text-xs px-2 py-0.5 rounded-full" style={{ background: C.greenLight, color: C.greenText }}><CheckCircle2 size={12} /> {t("Configured")}</span>
+    : <span className="inline-flex items-center gap-1 text-xs px-2 py-0.5 rounded-full" style={{ background: C.orangeLight, color: C.orange }}><XCircle size={12} /> {t("Not configured")}</span>;
+}
+
+function IntegrationCard({ item }: { item: IntegrationStatus }) {
+  return (
+    <div className="rounded-xl border p-4 space-y-3" style={{ background: C.card, borderColor: C.border }}>
+      <div className="flex items-center gap-3">
+        <div className="w-9 h-9 rounded-lg flex items-center justify-center shrink-0"
+          style={{ background: item.configured ? C.greenLight : C.bg, color: item.configured ? C.greenText : C.textSecondary }}>
+          {CATEGORY_ICONS[item.category] ?? <Cloud size={15} />}
         </div>
-      )}
+        <div className="flex-1 min-w-0">
+          <div className="text-sm font-semibold" style={{ color: C.textPrimary }}>{t(item.name)}</div>
+          <div className="text-[11px]" style={{ color: C.textMuted }}>{t(CATEGORY_LABELS[item.category] ?? item.category)}</div>
+        </div>
+        <Configured ok={item.configured} />
+      </div>
+      <p className="text-xs" style={{ color: C.textSecondary }}>{t(item.purpose)}</p>
+      <div className="rounded-lg border divide-y" style={{ borderColor: C.border }}>
+        {item.details.map(d => (
+          <div key={d.label} className="flex items-center justify-between px-3 py-1.5 text-xs" style={{ borderColor: C.border }}>
+            <span style={{ color: C.textSecondary }}>{t(d.label)}</span>
+            <span className="font-mono" dir="ltr" style={{ color: d.value === "not set" || d.value === "missing" || !d.value ? C.orange : C.textPrimary }}>
+              {d.value === "set" ? t("set") : d.value === "not set" ? t("not set") : d.value === "present" ? t("present") : d.value === "missing" ? t("missing") : d.value ?? "—"}
+            </span>
+          </div>
+        ))}
+      </div>
     </div>
   );
 }
