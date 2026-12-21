@@ -64,6 +64,7 @@ import { ParcelTrackPage } from "@/pages/parcel-delivery/ParcelTrackPage";
 
 // Bookings Hub
 import { BookingsCommandCenterPage } from "@/pages/bookings/BookingsCommandCenterPage";
+import { BookingDetailPage } from "@/pages/bookings/BookingDetailPage";
 import { ServiceQualityPage } from "@/pages/bookings/ServiceQualityPage";
 
 // Finance
@@ -153,6 +154,7 @@ export const router = createBrowserRouter([
       // Bookings Hub
       { path: "bookings/command-center", element: <BookingsCommandCenterPage /> },
       { path: "bookings/quality", element: <ServiceQualityPage /> },
+      { path: "bookings/:vertical/:id", element: <BookingDetailPage /> },
 
       // Customers
       { path: "customers", element: <CustomersPage /> },

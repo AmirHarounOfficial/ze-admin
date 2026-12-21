@@ -15,7 +15,12 @@ export type Permission =
   | "dashboard.customers.wallet.adjust"
   | "dashboard.providers.view"
   | "dashboard.providers.verify"
-  | "dashboard.providers.manage";
+  | "dashboard.providers.manage"
+  | "dashboard.bookings.view"
+  | "dashboard.finance.view"
+  | "dashboard.finance.refunds.manage"
+  | "dashboard.finance.payouts.manage"
+  | "dashboard.finance.settings.manage";
 
 export interface AdminProfile {
   id: number;
@@ -171,4 +176,159 @@ export interface ProviderStats {
   suspended: number;
   approved_today: number;
   rejected_today: number;
+}
+
+// ── Bookings (phase 2) ──────────────────────────────────────────────────
+export type StatusGroup = "active" | "completed" | "cancelled";
+
+export interface LedgerBooking {
+  id: number;
+  vertical: VerticalKey;
+  reference: string;
+  customer: { id: number | null; name: string | null; phone: string | null } | null;
+  provider: { id: number; name: string | null } | null;
+  amount: number | null;
+  status: string;
+  status_group: StatusGroup;
+  payment_status: string | null;
+  payment_method: string | null;
+  scheduled_for: string | null;
+  created_at: string | null;
+}
+
+export interface BookingStatsVertical {
+  key: VerticalKey;
+  label: Localized;
+  bookings: number;
+  active: number;
+  completed: number;
+  cancelled: number;
+  gmv: number;
+  cancellation_rate: number | null;
+  open_now: number;
+  pipeline: { status: string; group: StatusGroup; count: number }[];
+}
+
+export interface BookingStats {
+  period: { key: string; from: string; to: string };
+  totals: {
+    bookings: Metric;
+    gmv: Metric;
+    active: number;
+    completed: number;
+    cancelled: number;
+    cancellation_rate: number | null;
+    open_now: number;
+  };
+  verticals: BookingStatsVertical[];
+  currency: string;
+}
+
+export interface BookingDetail {
+  booking: LedgerBooking;
+  details: { label: string; value: string }[];
+  amounts: { label: string; amount: number }[];
+  items?: { name: string; quantity: number; unit_price: number | null; total: number | null }[];
+  payment: { id: number; amount: number | null; status: string | null; method: string | null; type: string | null; gateway_reference: string | null; created_at: string | null } | null;
+  refunds: { id: number; amount: number | null; status: string; reason: string | null; created_at: string | null }[];
+  timeline: { status: string; at: string | null; by: string | null }[];
+  evidence: { image_url: string | null; text: string | null } | null;
+}
+
+// ── Finance (phase 2) ───────────────────────────────────────────────────
+export interface FinanceSummary {
+  period: { key: string; from: string; to: string };
+  kpis: { gmv: Metric; revenue: Metric; taxes: Metric; payouts: Metric; refunds: Metric };
+  take_rate: number | null;
+  by_vertical: { key: VerticalKey; label: Localized; gmv: number; revenue: number; share: number; take_rate: number | null }[];
+  liabilities: { customer_wallets: number; pending_provider_payouts: number; pending_marketer_withdrawals: number; pending_refunds: number };
+  counts: { pending_refunds: number; pending_payouts: number; pending_marketer_withdrawals: number };
+  currency: string;
+}
+
+export interface FinanceReportPoint {
+  month: string;
+  gmv: number;
+  revenue: number;
+  taxes: number;
+  payouts: number;
+  refunds: number;
+}
+
+export type PaymentSource = "services" | "property" | "parcel";
+
+export interface PaymentRow {
+  id: string;
+  source: PaymentSource;
+  booking: { vertical: VerticalKey; id: number; reference: string } | null;
+  customer: { id: number; name: string | null } | null;
+  provider: { id: number; name: string | null } | null;
+  amount: number | null;
+  commission: number | null;
+  tax: number | null;
+  status: string | null;
+  method: string | null;
+  gateway_reference: string | null;
+  created_at: string | null;
+}
+
+export type RefundStatus = "pending" | "approved" | "rejected";
+
+export interface RefundRow {
+  id: number;
+  amount: number | null;
+  currency: string;
+  status: RefundStatus;
+  reason: string | null;
+  requested_at: string | null;
+  processed_at: string | null;
+  customer: { id: number; name: string; phone: string | null } | null;
+  provider: { id: number; name: string } | null;
+  booking: { vertical: VerticalKey; id: number; reference: string; status: string | null } | null;
+  payment: { id: number; amount: number | null; status: string | null; method: string | null; gateway_reference: string | null } | null;
+}
+
+export type PayoutStatus = "pending" | "completed" | "rejected" | "cancelled";
+
+export interface ProviderPayout {
+  id: number;
+  amount: number | null;
+  method: string | null;
+  status: PayoutStatus;
+  requested_at: string | null;
+  processed_at: string | null;
+  provider: {
+    id: number; name: string; company_name: string | null; email: string | null; phone: string | null;
+    image_url: string | null; role: string | null; instapay: string | null;
+  } | null;
+}
+
+export type MarketerWithdrawalStatus = "pending" | "approved" | "rejected" | "cancelled";
+
+export interface MarketerWithdrawal {
+  id: number;
+  amount: number | null;
+  method: string | null;
+  status: MarketerWithdrawalStatus;
+  requested_at: string | null;
+  processed_at: string | null;
+  marketer: {
+    id: number; code: string | null; instapay: string | null; available_profit: number | null;
+    type: string | null; name: string | null; phone: string | null;
+  } | null;
+}
+
+export interface PayoutStats {
+  providers: { pending_count: number; pending_amount: number; paid_this_month: number; avg_processing_hours: number | null };
+  marketers: { pending_count: number; pending_amount: number; paid_this_month: number };
+  currency: string;
+}
+
+export interface FinanceSettings {
+  currency: string;
+  tax_percentage: number;
+  service_fee_percentage: number;
+  payout_frequency: "daily" | "weekly" | "monthly";
+  payout_day: string | null;
+  payout_processing_days: number;
 }

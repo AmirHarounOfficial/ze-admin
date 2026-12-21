@@ -106,6 +106,7 @@ export const URL_TO_PAGE = Object.fromEntries(
 export function getPageFromPathname(pathname: string): Page {
   if (URL_TO_PAGE[pathname]) return URL_TO_PAGE[pathname];
   if (pathname.startsWith("/customers/")) return "customers";
+  if (/^\/bookings\/(services|property|food|parcel|restaurant)\//.test(pathname)) return "bookings-command";
   if (pathname.startsWith("/providers/queue/")) return "providers-queue";
   if (pathname.startsWith("/providers/registry/")) return "providers-registry";
   if (pathname.startsWith("/providers/workforce")) return "providers-workforce";
