@@ -22,6 +22,10 @@ export const PERMISSION_LABELS: Record<Permission, string> = {
   "dashboard.content.reviews.manage": "Delete or hide reviews",
   "dashboard.content.banners.manage": "Create, edit and delete banners",
   "dashboard.content.translations.manage": "Edit app translations",
+  "dashboard.system.view": "View system settings, integrations, roles and admins",
+  "dashboard.system.audit.view": "View the audit log and security overview",
+  "dashboard.system.settings.manage": "Change general platform settings",
+  "dashboard.system.access.manage": "Manage admin accounts and roles",
 };
 
 export const ALL_PERMISSIONS = Object.keys(PERMISSION_LABELS) as Permission[];
@@ -65,6 +69,16 @@ const ACTION_LABELS: Record<string, string> = {
   "banner.update": "Edited a banner",
   "banner.delete": "Deleted a banner",
   "translation.update": "Edited a translation",
+  "access.role_created": "Created a role",
+  "access.role_updated": "Changed a role",
+  "access.role_deleted": "Deleted a role",
+  "access.admin_created": "Created an admin account",
+  "access.admin_updated": "Edited an admin account",
+  "access.admin_activated": "Activated an admin account",
+  "access.admin_deactivated": "Deactivated an admin account",
+  "access.admin_role_changed": "Changed an admin's role",
+  "access.admin_deleted": "Deleted an admin account",
+  "system.settings_updated": "Changed general settings",
 };
 
 export function actionLabel(action: string): string {

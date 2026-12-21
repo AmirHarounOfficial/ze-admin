@@ -12,6 +12,8 @@ import type {
   ParcelStats, ParcelBooking, ParcelBookingDetail, ParcelStatus, PropertyStats, PropertySummary, PropertyDetail, PropertyBooking,
   PropertyBookingStatus, PropertyListingStatus, OccupancyPeriod, RoadsideCaptain, RoadsideCaptainDetail, RoadsideCaptainStats,
   DeliveryDriverStats, DeliveryDriverDetail,
+  AccessAdmin, AccessOverview, AccessRole, AuditEntry, AuditEntryDetail, AuditListParams, AuditMeta, GeneralSettingsInput,
+  IntegrationsOverview, SecurityOverview, SystemSettings,
   AdminActivityPage, AffiliateProgram, MarketerDetail, MarketerStats, MarketerStatus, MarketerSubscriberRow, MarketerSummary, MarketerType,
 } from "./types";
 
@@ -370,4 +372,30 @@ export const roadsideApi = {
   captains: (params: { online?: 0 | 1; search?: string; page?: number; per_page?: number }) =>
     api<Paginated<RoadsideCaptain>>("/roadside/captains", { query: { ...params } }),
   captain: (id: number | string) => api<Data<RoadsideCaptainDetail>>(`/roadside/captains/${id}`).then(r => r.data),
+};
+
+export const systemApi = {
+  audit: (params: AuditListParams) => api<Paginated<AuditEntry>>("/system/audit", { query: { ...params } }),
+  auditMeta: () => api<Data<AuditMeta>>("/system/audit/meta").then(r => r.data),
+  auditEntry: (id: number) => api<Data<AuditEntryDetail>>(`/system/audit/${id}`).then(r => r.data),
+  security: () => api<Data<SecurityOverview>>("/system/security").then(r => r.data),
+  access: () => api<Data<AccessOverview>>("/system/access").then(r => r.data),
+  createRole: (body: { name: string; permissions: string[] }) =>
+    api<Data<AccessRole>>("/system/roles", { method: "POST", body }).then(r => r.data),
+  updateRole: (id: number, body: { name: string; permissions: string[] }) =>
+    api<Data<AccessRole>>(`/system/roles/${id}`, { method: "PUT", body }).then(r => r.data),
+  deleteRole: (id: number) => api<Data<{ deleted: boolean }>>(`/system/roles/${id}`, { method: "DELETE" }),
+  createAdmin: (body: { name: string; email: string; password: string; role: string | null }) =>
+    api<Data<AccessAdmin>>("/system/admins", { method: "POST", body }).then(r => r.data),
+  updateAdmin: (id: number, body: { name: string; email: string; password?: string }) =>
+    api<Data<AccessAdmin>>(`/system/admins/${id}`, { method: "PUT", body }).then(r => r.data),
+  setAdminRole: (id: number, role: string | null) =>
+    api<Data<AccessAdmin>>(`/system/admins/${id}/role`, { method: "PUT", body: { role } }).then(r => r.data),
+  setAdminActive: (id: number, active: boolean) =>
+    api<Data<AccessAdmin>>(`/system/admins/${id}/${active ? "activate" : "deactivate"}`, { method: "POST" }).then(r => r.data),
+  deleteAdmin: (id: number) => api<Data<{ deleted: boolean }>>(`/system/admins/${id}`, { method: "DELETE" }),
+  settings: () => api<Data<SystemSettings>>("/system/settings").then(r => r.data),
+  updateSettings: (body: GeneralSettingsInput) =>
+    api<Data<SystemSettings>>("/system/settings", { method: "PUT", body }).then(r => r.data),
+  integrations: () => api<Data<IntegrationsOverview>>("/system/integrations").then(r => r.data),
 };

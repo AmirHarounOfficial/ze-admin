@@ -1,86 +1,131 @@
-import React from "react";
-import { useNavigate } from "react-router";
-import { Filter, Download } from "lucide-react";
+// Admin audit log (admin_action_logs): filters, pager and a detail drawer with the JSON context.
+import React, { useState } from "react";
+import { keepPreviousData, useQuery } from "@tanstack/react-query";
+import { Info, X } from "lucide-react";
 import { C } from "@/theme";
 import { t } from "@/i18n";
-import { Stat, SearchBar, IconBtn, TableWrapper, Th, Td, Avatar, StatusBadge, Pagination } from "@/components/ui/CommonUI";
+import { Stat, SearchBar, TableWrapper, Th, Td, Avatar, SkeletonRow } from "@/components/ui/CommonUI";
+import { EmptyRow, ErrorBlock, Pager } from "@/components/ui/DataStates";
+import { FilterSelect, RefreshButton } from "@/components/ui/Toolbar";
+import { AuditDrawer, auditSubjectLink } from "@/components/system/AuditDrawer";
+import { systemApi } from "@/api/endpoints";
+import { actionLabel } from "@/api/permissions";
+import { ago, dateTime, num } from "@/api/format";
+import { useDebounced } from "@/api/useDebounced";
+import type { AuditListParams } from "@/api/types";
 
-const auditLogs = [
-  { id: "AL-8801", admin: "Super Admin",    action: "manual_status_override", target: "Booking #B-20402",    ip: "102.41.22.14",  result: "success", ts: "Jul 09 11:42:03" },
-  { id: "AL-8800", admin: "Ops Manager",    action: "provider_approved",      target: "Provider M-0411",     ip: "102.41.22.91",  result: "success", ts: "Jul 09 11:38:15" },
-  { id: "AL-8799", admin: "Finance Mgr",    action: "payout_released",        target: "WD-500 (EGP 3,500)", ip: "197.53.11.02",  result: "success", ts: "Jul 09 10:55:42" },
-  { id: "AL-8798", admin: "Support Agent",  action: "wallet_credit_issued",   target: "Customer C-5881",    ip: "41.236.08.12",  result: "success", ts: "Jul 09 10:12:07" },
-  { id: "AL-8797", admin: "Super Admin",    action: "commission_rate_changed", target: "Food Delivery (8%)", ip: "102.41.22.14",  result: "success", ts: "Jul 09 09:48:31" },
-  { id: "AL-8796", admin: "Marketing Mgr", action: "banner_created",         target: "BN-301",              ip: "197.53.44.90",  result: "success", ts: "Jul 08 16:21:09" },
-  { id: "AL-8795", admin: "Ops Manager",   action: "provider_suspended",     target: "Provider M-0407",    ip: "102.41.22.91",  result: "success", ts: "Jul 08 14:05:22" },
-  { id: "AL-8794", admin: "Finance Mgr",   action: "payout_rejected",        target: "WD-498 (EGP 800)",   ip: "197.53.11.02",  result: "success", ts: "Jul 07 11:30:55" },
-];
-
-const actionColors: Record<string, { bg: string; text: string }> = {
-  manual_status_override:  { bg: C.purpleLight, text: C.purple },
-  provider_approved:       { bg: C.greenLight,  text: C.greenText },
-  payout_released:         { bg: C.greenLight,  text: C.greenText },
-  wallet_credit_issued:    { bg: C.blueLight,   text: C.blueMid },
-  commission_rate_changed: { bg: C.orangeLight, text: C.orange },
-  banner_created:          { bg: C.blueLight,   text: C.blueMid },
-  provider_suspended:      { bg: C.redLight,    text: C.red },
-  payout_rejected:         { bg: C.redLight,    text: C.red },
+const ACTION_TONES: Record<string, { bg: string; text: string }> = {
+  auth: { bg: C.bg, text: C.textSecondary },
+  access: { bg: C.purpleLight, text: C.purple },
+  system: { bg: C.purpleLight, text: C.purple },
+  finance: { bg: C.orangeLight, text: C.orange },
+  customer: { bg: C.blueLight, text: C.blueMid },
+  refund: { bg: C.orangeLight, text: C.orange },
+  payout: { bg: C.greenLight, text: C.greenText },
+  marketer_withdrawal: { bg: C.greenLight, text: C.greenText },
+  review: { bg: C.redLight, text: C.red },
 };
 
-function auditTargetRoute(log: typeof auditLogs[0]): string | null {
-  const target = log.target;
-  if (target.startsWith("Customer C-")) return `/customers/${target.replace("Customer ", "")}`;
-  if (target.startsWith("Provider M-") || target.startsWith("Provider P-")) return `/providers/registry`;
-  if (target.startsWith("BN-")) return `/support/banners/${target}`;
-  if (target.startsWith("WD-")) return `/financial/payouts`;
-  if (target.includes("Food Delivery") || target.includes("Home Services")) return `/financial/commissions`;
-  return null;
-}
-
 export function AuditPage() {
-  const navigate = useNavigate();
+  const [adminId, setAdminId] = useState("");
+  const [action, setAction] = useState("");
+  const [subjectType, setSubjectType] = useState("");
+  const [from, setFrom] = useState("");
+  const [to, setTo] = useState("");
+  const [search, setSearch] = useState("");
+  const [page, setPage] = useState(1);
+  const [openId, setOpenId] = useState<number | null>(null);
+  const debounced = useDebounced(search, 350);
+
+  const params: AuditListParams = {
+    admin_id: adminId ? Number(adminId) : undefined, action: action || undefined, subject_type: subjectType || undefined,
+    from: from || undefined, to: to || undefined, search: debounced || undefined, page, per_page: 25,
+  };
+  const meta = useQuery({ queryKey: ["system", "audit", "meta"], queryFn: systemApi.auditMeta });
+  const list = useQuery({ queryKey: ["system", "audit", params], queryFn: () => systemApi.audit(params), placeholderData: keepPreviousData });
+
+  const reset = <T,>(set: (v: T) => void) => (v: T) => { set(v); setPage(1); };
+  const filtered = adminId || action || subjectType || from || to || search;
+  const cols = 6;
+
+  if (meta.isError && list.isError) return <ErrorBlock error={list.error} onRetry={() => { meta.refetch(); list.refetch(); }} />;
+
+  const s = meta.data?.stats;
+  const actionOptions = [{ value: "", label: "All actions" }, ...(meta.data?.action_groups ?? []).flatMap(g => [
+    { value: g.group, label: `${g.group} · ${t("all")} (${g.total})` },
+    ...g.actions.map(a => ({ value: a.action, label: `   ${actionLabel(a.action)} (${a.total})` })),
+  ])];
+
   return (
     <div className="space-y-4">
-      <div className="grid grid-cols-3 gap-4">
-        <Stat label={t("Total Actions Today")}  value={auditLogs.length} />
-        <Stat label={t("Write Operations")}     value={auditLogs.length} color={C.orange} />
-        <Stat label={t("Active Admins")}        value={new Set(auditLogs.map(l => l.admin)).size} color={C.green} />
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+        <Stat label={t("Entries (last 24h)")} value={s ? num(s.last_24h) : "…"} />
+        <Stat label={t("Changes (last 7 days)")} value={s ? num(s.writes_7d) : "…"} color={C.orange} />
+        <Stat label={t("Admins active (7 days)")} value={s ? num(s.admins_7d) : "…"} color={C.green} />
+        <Stat label={t("Total entries")} value={s ? num(s.total) : "…"} />
       </div>
-      <div className="flex items-center gap-3">
-        <SearchBar placeholder={t("Search by admin, action, target…")} />
-        <IconBtn icon={<Filter size={12} />} label={t("Filter")} />
-        <IconBtn icon={<Download size={12} />} label={t("Export CSV")} />
+
+      <div className="flex items-center gap-2 text-xs px-4 py-2.5 rounded-xl border" style={{ background: C.bg, borderColor: C.border, color: C.textSecondary }}>
+        <Info size={14} className="shrink-0" />
+        {t("Every change made from this dashboard is recorded here with the old and new values. Successful sign-ins are recorded; failed sign-in attempts are not.")}
       </div>
-      <TableWrapper>
-        <thead><tr><Th>{t("Log ID")}</Th><Th>{t("Timestamp")}</Th><Th>{t("Admin")}</Th><Th>{t("Action")}</Th><Th>{t("Target")}</Th><Th>{t("IP Address")}</Th><Th>{t("Result")}</Th></tr></thead>
-        <tbody>
-          {auditLogs.map(log => {
-            const ac = actionColors[log.action] ?? { bg: C.bg, text: C.textSecondary };
-            const route = auditTargetRoute(log);
-            return (
-              <tr key={log.id} className={`hover:bg-slate-50/60 transition-colors ${route ? "cursor-pointer" : ""}`}
-                onClick={() => route && navigate(route)}>
-                <Td mono>{log.id}</Td>
-                <Td><span className="font-mono text-xs" style={{ color: C.textSecondary }}>{log.ts}</span></Td>
-                <Td><div className="flex items-center gap-2"><Avatar name={log.admin} size={22} />{log.admin}</div></Td>
-                <Td>
-                  <span className="text-xs px-2 py-0.5 rounded-md font-mono font-medium" style={{ background: ac.bg, color: ac.text }}>
-                    {log.action}
-                  </span>
-                </Td>
-                <Td>
-                  <span className={`text-xs ${route ? "underline underline-offset-2" : ""}`} style={{ color: route ? C.blueMid : C.textSecondary }}>
-                    {log.target}
-                  </span>
-                </Td>
-                <Td mono>{log.ip}</Td>
-                <Td><StatusBadge status={log.result} /></Td>
-              </tr>
-            );
-          })}
-        </tbody>
-      </TableWrapper>
-      <Pagination total="12,480 log entries" showing="1–8" />
+
+      <div className="flex flex-wrap items-center gap-2">
+        <div className="flex-1 min-w-[220px]"><SearchBar placeholder={t("Search action, admin, IP, record ID or details…")} value={search} onChange={reset(setSearch)} /></div>
+        <FilterSelect label="Admin" value={adminId} onChange={reset(setAdminId)}
+          options={[{ value: "", label: "All admins" }, ...(meta.data?.admins ?? []).map(a => ({ value: String(a.id), label: `${a.name}${a.deleted ? " ✕" : ""} (${a.total})` }))]} />
+        <FilterSelect label="Action" value={action} onChange={reset(setAction)} options={actionOptions} />
+        <FilterSelect label="Record type" value={subjectType} onChange={reset(setSubjectType)}
+          options={[{ value: "", label: "All record types" }, { value: "none", label: "No record" }, ...(meta.data?.subject_types ?? []).map(st => ({ value: st, label: st }))]} />
+        <input type="date" value={from} onChange={e => reset(setFrom)(e.target.value)} aria-label={t("From")}
+          className="px-2 py-1.5 rounded-lg border text-xs" style={{ borderColor: C.border, background: C.card, color: C.textPrimary }} />
+        <input type="date" value={to} onChange={e => reset(setTo)(e.target.value)} aria-label={t("To")}
+          className="px-2 py-1.5 rounded-lg border text-xs" style={{ borderColor: C.border, background: C.card, color: C.textPrimary }} />
+        {filtered && (
+          <button onClick={() => { setAdminId(""); setAction(""); setSubjectType(""); setFrom(""); setTo(""); setSearch(""); setPage(1); }}
+            className="flex items-center gap-1 text-xs px-2.5 py-1.5 rounded-lg border" style={{ borderColor: C.border, color: C.textSecondary }}>
+            <X size={12} /> {t("Clear filters")}
+          </button>
+        )}
+        <RefreshButton busy={list.isFetching} onClick={() => { list.refetch(); meta.refetch(); }} />
+      </div>
+
+      {list.isError ? <ErrorBlock error={list.error} onRetry={() => list.refetch()} /> : (
+        <TableWrapper>
+          <thead><tr><Th>{t("When")}</Th><Th>{t("Admin")}</Th><Th>{t("Action")}</Th><Th>{t("Record")}</Th><Th>{t("IP address")}</Th><Th>{t("Details")}</Th></tr></thead>
+          <tbody style={{ opacity: list.isPlaceholderData ? 0.6 : 1 }}>
+            {list.isPending ? Array.from({ length: 8 }).map((_, i) => <SkeletonRow key={i} cols={cols} />)
+              : list.data.data.length === 0 ? <EmptyRow cols={cols} label={filtered ? "No entries match these filters." : "No audit entries yet."} />
+              : list.data.data.map(r => {
+                const tone = ACTION_TONES[r.action.split(".")[0]] ?? { bg: C.blueLight, text: C.blueMid };
+                const link = auditSubjectLink(r.action, r.subject_type, r.subject_id);
+                return (
+                  <tr key={r.id} className="hover:bg-slate-50/60 transition-colors cursor-pointer" onClick={() => setOpenId(r.id)}>
+                    <Td><span className="text-xs" title={dateTime(r.created_at)}>{ago(r.created_at)}</span>
+                      <span className="block text-[11px] font-mono" style={{ color: C.textMuted }}>{dateTime(r.created_at)}</span></Td>
+                    <Td><div className="flex items-center gap-2"><Avatar name={r.admin.name ?? "?"} size={22} />
+                      <span>{r.admin.name ?? `#${r.admin.id}`}</span></div></Td>
+                    <Td>
+                      <span className="block text-xs font-medium">{actionLabel(r.action)}</span>
+                      <span className="inline-block mt-0.5 text-[11px] px-1.5 py-0.5 rounded font-mono" style={{ background: tone.bg, color: tone.text }}>{r.action}</span>
+                    </Td>
+                    <Td>{r.subject_type ? (
+                      <span className={`font-mono text-xs ${link ? "underline underline-offset-2" : ""}`} style={{ color: link ? C.blueMid : C.textSecondary }}>
+                        {t(r.subject_type)} #{r.subject_id ?? "—"}
+                      </span>) : <span style={{ color: C.textMuted }}>—</span>}</Td>
+                    <Td><span className="font-mono text-xs" dir="ltr">{r.ip ?? "—"}</span></Td>
+                    <Td><span className="text-xs" style={{ color: r.has_payload ? C.blueMid : C.textMuted }}>{r.has_payload ? t("View details") : t("View")}</span></Td>
+                  </tr>
+                );
+              })}
+          </tbody>
+        </TableWrapper>
+      )}
+      {list.data && list.data.meta.total > 0 && (
+        <Pager page={list.data.meta.current_page} lastPage={list.data.meta.last_page} total={list.data.meta.total} onChange={setPage} />
+      )}
+
+      <AuditDrawer id={openId} onClose={() => setOpenId(null)} />
     </div>
   );
 }
