@@ -7,6 +7,8 @@ import type {
   ReviewStats, SupportStats, SupportTicket, TicketDetail, TicketStatus, TranslationEntry, TranslationPage, CustomerDetail, CustomerSummary, LoginResult, OverviewSummary, Paginated,
   ProviderDetail, ProviderDocument, ProviderStats, ProviderStatus, ProviderSummary, TrendPoint, WalletTransaction,
   HandymanDetail, HandymanStats, HandymanSummary, ServiceBooking, ServiceModuleKey, ServiceModulePeriod, ServiceModuleStats,
+  FoodDeliveryStats, FoodDriver, FoodDriverStatus, FoodOrder, FoodOrderStatus, FoodOrderTracking, Reservation, ReservationStatus,
+  RestaurantDetail, RestaurantStats, RestaurantStatus, RestaurantSummary,
 } from "./types";
 
 type Data<T> = { data: T };
@@ -242,4 +244,49 @@ export const handymenApi = {
   get: (id: number | string) => api<Data<HandymanDetail>>(`/handymen/${id}`).then(r => r.data),
   jobs: (id: number | string, params: Pick<ServiceBookingListParams, "status_group" | "search" | "page" | "per_page">) =>
     api<Paginated<ServiceBooking>>(`/handymen/${id}/jobs`, { query: { ...params } }),
+};
+
+// ── Food delivery & restaurants ─────────────────────────────────────────
+export interface FoodOrderListParams {
+  status?: FoodOrderStatus;
+  status_group?: StatusGroup;
+  restaurant_id?: number;
+  driver_id?: number;
+  type?: "delivery" | "pickup";
+  payment_method?: "card" | "cash";
+  search?: string;
+  from?: string;
+  to?: string;
+  sort?: "newest" | "oldest";
+  page?: number;
+  per_page?: number;
+}
+
+export const foodDeliveryApi = {
+  stats: (period: ServiceModulePeriod) =>
+    api<Data<FoodDeliveryStats>>("/food-delivery/stats", { query: { period } }).then(r => r.data),
+  orders: (params: FoodOrderListParams) => api<Paginated<FoodOrder>>("/food-delivery/orders", { query: { ...params } }),
+  tracking: (id: number | string) => api<Data<FoodOrderTracking>>(`/food-delivery/orders/${id}`).then(r => r.data),
+  drivers: (params: { status?: FoodDriverStatus; restaurant_id?: number; search?: string; page?: number; per_page?: number }) =>
+    api<Paginated<FoodDriver>>("/food-delivery/drivers", { query: { ...params } }),
+};
+
+export interface ReservationListParams {
+  restaurant_id?: number;
+  status?: ReservationStatus;
+  status_group?: StatusGroup;
+  when?: "upcoming" | "past";
+  search?: string;
+  date_from?: string;
+  date_to?: string;
+  page?: number;
+  per_page?: number;
+}
+
+export const restaurantsApi = {
+  stats: () => api<Data<RestaurantStats>>("/restaurants/stats").then(r => r.data),
+  list: (params: { status?: RestaurantStatus; search?: string; sort?: "newest" | "oldest" | "name" | "reservations" | "orders"; page?: number; per_page?: number }) =>
+    api<Paginated<RestaurantSummary>>("/restaurants", { query: { ...params } }),
+  get: (id: number | string) => api<Data<RestaurantDetail>>(`/restaurants/${id}`).then(r => r.data),
+  reservations: (params: ReservationListParams) => api<Paginated<Reservation>>("/restaurants/reservations", { query: { ...params } }),
 };

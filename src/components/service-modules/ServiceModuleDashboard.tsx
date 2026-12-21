@@ -6,13 +6,14 @@ import { useQuery } from "@tanstack/react-query";
 import { CheckCircle2, DollarSign, ShoppingBag, Star } from "lucide-react";
 import { C } from "@/theme";
 import { t } from "@/i18n";
-import { KPICard, Stat, StatusBadge } from "@/components/ui/CommonUI";
+import { KPICard, Stat } from "@/components/ui/CommonUI";
 import { ErrorBlock, LoadingBlock } from "@/components/ui/DataStates";
 import { CountTabs, PeriodSwitch, RefreshButton } from "@/components/ui/Toolbar";
 import { serviceModulesApi } from "@/api/endpoints";
 import { localized, money, num, trendOf } from "@/api/format";
-import type { ServiceModuleKey, ServiceModulePeriod, ServiceModuleStats, StatusGroup } from "@/api/types";
+import type { ServiceModuleKey, ServiceModulePeriod, ServiceModuleStats } from "@/api/types";
 import { ServiceBookingsTable } from "./ServiceBookingsTable";
+import { EmptyNote, Panel, RankRow, StatusPipeline } from "./Panels";
 
 const PERIODS: { key: ServiceModulePeriod; label: string }[] = [
   { key: "7d", label: "7 Days" },
@@ -21,7 +22,6 @@ const PERIODS: { key: ServiceModulePeriod; label: string }[] = [
   { key: "365d", label: "12 Months" },
   { key: "all", label: "All time" },
 ];
-const GROUP_COLORS: Record<StatusGroup, string> = { active: C.blueMid, completed: C.green, cancelled: C.red };
 
 type Tab = "Bookings" | "Pipeline" | "Top performers";
 
@@ -85,85 +85,11 @@ export function ServiceModuleDashboard({ module, bookingPath }: {
           onOpen={b => navigate(bookingPath(b.id))}
         />
       )}
-      {tab === "Pipeline" && s && <Pipeline stats={s} />}
+      {tab === "Pipeline" && s && (
+        <StatusPipeline subtitle="Bookings created in the selected period, by current status" pipeline={s.pipeline}
+          totals={s.totals} cancellationRate={s.totals.cancellation_rate} />
+      )}
       {tab === "Top performers" && s && <TopPerformers stats={s} />}
-    </div>
-  );
-}
-
-function Panel({ title, subtitle, children }: { title: string; subtitle?: string; children: React.ReactNode }) {
-  return (
-    <div className="rounded-2xl border p-5" style={{ background: C.card, borderColor: C.border }}>
-      <div className="mb-3">
-        <div className="text-sm font-bold" style={{ color: C.textPrimary }}>{t(title)}</div>
-        {subtitle && <div className="text-xs" style={{ color: C.textMuted }}>{t(subtitle)}</div>}
-      </div>
-      {children}
-    </div>
-  );
-}
-
-function Empty() {
-  return <div className="text-xs text-center py-6" style={{ color: C.textMuted }}>{t("No bookings in this period.")}</div>;
-}
-
-function Pipeline({ stats }: { stats: ServiceModuleStats }) {
-  const max = Math.max(1, ...stats.pipeline.map(p => p.count));
-  const tot = stats.totals;
-  return (
-    <Panel title="Status pipeline" subtitle="Bookings created in the selected period, by current status">
-      <div className="grid grid-cols-3 gap-2 mb-4 text-center">
-        {(["active", "completed", "cancelled"] as StatusGroup[]).map(g => (
-          <div key={g} className="rounded-lg py-2" style={{ background: C.bg }}>
-            <div className="text-base font-bold" style={{ color: GROUP_COLORS[g] }}>{num(tot[g])}</div>
-            <div className="text-[10px] uppercase tracking-wide" style={{ color: C.textMuted }}>{t(g === "active" ? "Open" : g === "completed" ? "Completed" : "Cancelled")}</div>
-          </div>
-        ))}
-      </div>
-      {stats.pipeline.length === 0 ? <Empty /> : (
-        <div className="space-y-2">
-          {stats.pipeline.map(p => (
-            <div key={p.status} className="flex items-center gap-2">
-              <div className="w-36 shrink-0"><StatusBadge status={p.status} /></div>
-              <div className="flex-1 h-2 rounded-full overflow-hidden" style={{ background: C.bg }}>
-                <div className="h-full rounded-full" style={{ width: `${(p.count / max) * 100}%`, background: GROUP_COLORS[p.group] }} />
-              </div>
-              <span className="w-10 text-end text-xs font-mono" style={{ color: C.textPrimary }}>{p.count}</span>
-            </div>
-          ))}
-        </div>
-      )}
-      {tot.cancellation_rate !== null && (
-        <div className="text-[11px] mt-3" style={{ color: C.textMuted }}>{t("Cancellation Rate")}: {tot.cancellation_rate}%</div>
-      )}
-    </Panel>
-  );
-}
-
-/** One ranked row: label, bar of bookings, counts and GMV. */
-function RankRow({ label, sub, bookings, max, completed, cancelled, gmv, currency, extra }: {
-  label: string; sub?: string; bookings: number; max: number; completed: number; cancelled: number; gmv: number; currency: string; extra?: React.ReactNode;
-}) {
-  return (
-    <div className="py-2 border-b last:border-b-0" style={{ borderColor: C.border }}>
-      <div className="flex items-center justify-between gap-3">
-        <div className="min-w-0">
-          <div className="text-xs font-semibold truncate" style={{ color: C.textPrimary }} dir="auto" title={label}>{label}</div>
-          {sub && <div className="text-[11px]" style={{ color: C.textMuted }}>{sub}</div>}
-        </div>
-        <div className="text-end shrink-0">
-          <div className="text-xs font-mono" style={{ color: C.textPrimary }}>{money(gmv, currency, true)}</div>
-          <div className="text-[11px]" style={{ color: C.textMuted }}>
-            {num(bookings)} {t("bookings")} · {num(completed)} {t("completed")} · {num(cancelled)} {t("cancelled")}
-          </div>
-        </div>
-      </div>
-      <div className="flex items-center gap-2 mt-1.5">
-        <div className="flex-1 h-1.5 rounded-full overflow-hidden" style={{ background: C.bg }}>
-          <div className="h-full rounded-full" style={{ width: `${(bookings / max) * 100}%`, background: C.gold }} />
-        </div>
-        {extra}
-      </div>
     </div>
   );
 }
@@ -175,12 +101,12 @@ function TopPerformers({ stats }: { stats: ServiceModuleStats }) {
   return (
     <div className="grid grid-cols-1 xl:grid-cols-2 gap-4">
       <Panel title="Top categories" subtitle="By bookings in the selected period">
-        {stats.top_categories.length === 0 ? <Empty /> : stats.top_categories.map(c => (
+        {stats.top_categories.length === 0 ? <EmptyNote /> : stats.top_categories.map(c => (
           <RankRow key={c.id} label={localized(c.name) === "—" ? `#${c.id}` : localized(c.name)} max={maxOf(stats.top_categories)} currency={cur} {...c} />
         ))}
       </Panel>
       <Panel title="Top services" subtitle="By bookings in the selected period">
-        {stats.top_services.length === 0 ? <Empty /> : stats.top_services.map(sv => (
+        {stats.top_services.length === 0 ? <EmptyNote /> : stats.top_services.map(sv => (
           <RankRow key={sv.id} label={localized(sv.title)} max={maxOf(stats.top_services)} currency={cur} {...sv}
             extra={sv.rating !== null ? (
               <span className="flex items-center gap-1 text-[11px]" style={{ color: C.textSecondary }}>
@@ -190,7 +116,7 @@ function TopPerformers({ stats }: { stats: ServiceModuleStats }) {
         ))}
       </Panel>
       <Panel title="Top providers" subtitle="By bookings in the selected period">
-        {stats.top_providers.length === 0 ? <Empty /> : stats.top_providers.map(p => (
+        {stats.top_providers.length === 0 ? <EmptyNote /> : stats.top_providers.map(p => (
           <div key={p.id} className="cursor-pointer hover:bg-slate-500/5 rounded-lg px-1" onClick={() => navigate(`/providers/registry/${p.id}`)}>
             <RankRow label={p.name ?? `#${p.id}`} sub={t(roleLabel(p.role))} max={maxOf(stats.top_providers)} currency={cur} {...p} />
           </div>
@@ -208,7 +134,7 @@ function TopPerformers({ stats }: { stats: ServiceModuleStats }) {
               <div className="text-[10px] uppercase tracking-wide" style={{ color: C.textMuted }}>{t("Cars serviced")}</div>
             </div>
           </div>
-          {stats.vehicles.top_brands.length === 0 ? <Empty /> : stats.vehicles.top_brands.map(b => (
+          {stats.vehicles.top_brands.length === 0 ? <EmptyNote /> : stats.vehicles.top_brands.map(b => (
             <div key={b.brand} className="flex items-center justify-between py-1.5 text-xs border-b last:border-b-0" style={{ borderColor: C.border }}>
               <span style={{ color: C.textPrimary }} dir="auto">{b.brand}</span>
               <span className="font-mono" style={{ color: C.textSecondary }}>{num(b.bookings)}</span>

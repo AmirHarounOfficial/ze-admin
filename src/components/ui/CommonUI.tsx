@@ -61,6 +61,12 @@ export function StatusBadge({ status }: { status: string }) {
     closed:            { bg: "#F1F5F9",     text: C.textSecondary, label: "Closed" },
     hidden:            { bg: "#F1F5F9",     text: C.textSecondary, label: "Hidden" },
     inactive:          { bg: "#F1F5F9",     text: C.textSecondary, label: "Inactive" },
+    // Restaurants, food delivery tracking and reservation timelines
+    maintenance:       { bg: C.redLight,    text: C.red,       label: "Maintenance" },
+    placed:            { bg: C.blueLight,   text: C.blueMid,   label: "Placed" },
+    booked:            { bg: C.blueLight,   text: C.blueMid,   label: "Booked" },
+    en_route:          { bg: C.purpleLight, text: C.purple,    label: "En route" },
+    nearby:            { bg: C.purpleLight, text: C.purple,    label: "Nearby" },
   };
   const s = map[status] ?? { bg: "#F1F5F9", text: C.textSecondary, label: status };
   return (
