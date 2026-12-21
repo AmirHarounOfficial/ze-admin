@@ -1,323 +1,179 @@
-import React, { useState } from "react";
-import {
-  Megaphone, TrendingUp, Wallet, Percent, Plus, Copy,
-  Check, Filter, Search, Award, Settings, ArrowRight,
-  Gift, RefreshCw, Download, ExternalLink
-} from "lucide-react";
+// Affiliate programme overview: marketer funnel, commission flow (earned → held → released →
+// withdrawn), referrals per month, top marketers, discount coupons and provider plan mix.
+// Read-only: there is no commission-rate table in the backend, so no rule editing here.
+import React from "react";
+import { useNavigate } from "react-router";
+import { useQuery } from "@tanstack/react-query";
+import { DollarSign, ExternalLink, Megaphone, Users, Wallet } from "lucide-react";
 import { C } from "@/theme";
 import { t } from "@/i18n";
-import {
-  KPICard, SectionHeader, TableWrapper, Th, Td, StatusBadge,
-  SearchBar, PrimaryBtn, OutlineBtn, Avatar, Toast
-} from "@/components/ui/CommonUI";
+import { KPICard, OutlineBtn, SectionHeader, StatusBadge, TableWrapper, Td, Th } from "@/components/ui/CommonUI";
+import { EmptyRow, ErrorBlock, LoadingBlock } from "@/components/ui/DataStates";
+import { RefreshButton } from "@/components/ui/Toolbar";
+import { EmptyNote, Panel } from "@/components/service-modules/Panels";
+import { ReferralTrend } from "@/components/marketers/ReferralTrend";
+import { marketersApi } from "@/api/endpoints";
+import { ago, localized, money, num } from "@/api/format";
+import { partyName } from "./MarketersPage";
 
-interface CommissionRule {
-  vertical: string;
-  baseTakeRate: string;
-  affiliateShare: string;
-  platinumMultiplier: string;
-  minPayout: string;
-  status: "active" | "paused";
+function Bar({ label, value, max, color, hint }: { label: string; value: number; max: number; color: string; hint?: string }) {
+  return (
+    <div className="py-1.5">
+      <div className="flex items-center justify-between text-xs mb-1">
+        <span style={{ color: C.textSecondary }}>{t(label)}{hint && <span className="ms-1" style={{ color: C.textMuted }}>· {t(hint)}</span>}</span>
+        <span className="font-mono font-semibold" style={{ color: C.textPrimary }}>{num(value)}</span>
+      </div>
+      <div className="h-1.5 rounded-full overflow-hidden" style={{ background: C.bg }}>
+        <div className="h-full rounded-full" style={{ width: `${max > 0 ? (value / max) * 100 : 0}%`, background: color }} />
+      </div>
+    </div>
+  );
 }
 
-const MOCK_RULES: CommissionRule[] = [
-  { vertical: "Home Services", baseTakeRate: "5.0%", affiliateShare: "1.5%", platinumMultiplier: "1.2x", minPayout: "EGP 500", status: "active" },
-  { vertical: "Food Delivery", baseTakeRate: "4.0%", affiliateShare: "1.0%", platinumMultiplier: "1.1x", minPayout: "EGP 250", status: "active" },
-  { vertical: "Property Rentals", baseTakeRate: "5.0%", affiliateShare: "2.0%", platinumMultiplier: "1.3x", minPayout: "EGP 1,000", status: "active" },
-  { vertical: "Car Maintenance", baseTakeRate: "4.0%", affiliateShare: "1.2%", platinumMultiplier: "1.15x", minPayout: "EGP 500", status: "active" },
-  { vertical: "Roadside Assistance", baseTakeRate: "8.0%", affiliateShare: "3.0%", platinumMultiplier: "1.25x", minPayout: "EGP 500", status: "active" },
-  { vertical: "Parcel Delivery", baseTakeRate: "5.1%", affiliateShare: "1.0%", platinumMultiplier: "1.1x", minPayout: "EGP 200", status: "active" },
-];
-
-interface Promoter {
-  id: string;
-  name: string;
-  phone: string;
-  tier: "Platinum" | "Gold" | "Silver" | "Bronze";
-  referralsCount: number;
-  points: number;
-  generatedGMV: number;
-  pendingBalance: number;
-  lastPayoutDate: string;
-  promoCode: string;
+function FlowRow({ label, hint, value, currency, color }: { label: string; hint: string; value: number; currency: string; color: string }) {
+  return (
+    <div className="flex items-center justify-between gap-3 py-2 border-b last:border-b-0" style={{ borderColor: C.border }}>
+      <div className="flex items-center gap-2 min-w-0">
+        <span className="w-2 h-2 rounded-full shrink-0" style={{ background: color }} />
+        <div className="min-w-0">
+          <div className="text-xs font-medium" style={{ color: C.textPrimary }}>{t(label)}</div>
+          <div className="text-[11px]" style={{ color: C.textMuted }}>{t(hint)}</div>
+        </div>
+      </div>
+      <span className="text-xs font-mono font-semibold shrink-0" style={{ color: C.textPrimary }}>{money(value, currency)}</span>
+    </div>
+  );
 }
-
-const MOCK_PROMOTERS: Promoter[] = [
-  {
-    id: "AFF-101",
-    name: "Ahmed Hassan Marketing",
-    phone: "+20 100 987 6543",
-    tier: "Platinum",
-    referralsCount: 420,
-    points: 12500,
-    generatedGMV: 480000,
-    pendingBalance: 14200,
-    lastPayoutDate: "2026-09-01",
-    promoCode: "AHMED-ZETIME",
-  },
-  {
-    id: "AFF-102",
-    name: "Cairo Offers Blog",
-    phone: "+20 111 888 7766",
-    tier: "Gold",
-    referralsCount: 285,
-    points: 8400,
-    generatedGMV: 310000,
-    pendingBalance: 9150,
-    lastPayoutDate: "2026-08-28",
-    promoCode: "CAIRO-DEALS",
-  },
-  {
-    id: "AFF-103",
-    name: "Mahmoud Fawzy",
-    phone: "+20 120 444 3322",
-    tier: "Silver",
-    referralsCount: 142,
-    points: 4100,
-    generatedGMV: 165000,
-    pendingBalance: 4800,
-    lastPayoutDate: "2026-09-05",
-    promoCode: "FAWZY-VIP",
-  },
-  {
-    id: "AFF-104",
-    name: "Auto & Home Reviews EG",
-    phone: "+20 106 222 1100",
-    tier: "Gold",
-    referralsCount: 198,
-    points: 6200,
-    generatedGMV: 240000,
-    pendingBalance: 7300,
-    lastPayoutDate: "2026-09-02",
-    promoCode: "REVIEW-ZT",
-  },
-];
 
 export function AffiliateEnginePage() {
-  const [search, setSearch] = useState("");
-  const [tierFilter, setTierFilter] = useState("all");
-  const [toastMsg, setToastMsg] = useState<string | null>(null);
+  const navigate = useNavigate();
+  const q = useQuery({ queryKey: ["marketers", "program"], queryFn: marketersApi.program });
 
-  const filteredPromoters = MOCK_PROMOTERS.filter(p => {
-    const matchesSearch = p.name.toLowerCase().includes(search.toLowerCase()) ||
-      p.id.toLowerCase().includes(search.toLowerCase()) ||
-      p.promoCode.toLowerCase().includes(search.toLowerCase());
-    const matchesTier = tierFilter === "all" || p.tier.toLowerCase() === tierFilter.toLowerCase();
-    return matchesSearch && matchesTier;
-  });
+  const header = (
+    <SectionHeader
+      title="Affiliate & Commission Engine"
+      subtitle="Referral programme, commission flow, discount coupons and provider plans"
+      actions={
+        <div className="flex items-center gap-2">
+          <RefreshButton busy={q.isFetching} onClick={() => q.refetch()} />
+          <OutlineBtn small onClick={() => navigate("/financial/marketers")}><Megaphone size={12} />{t("Marketers")}</OutlineBtn>
+          <OutlineBtn small onClick={() => navigate("/financial/payouts?tab=marketers")}><ExternalLink size={12} />{t("Withdrawal queue")}</OutlineBtn>
+        </div>
+      }
+    />
+  );
 
-  const handleCopyCode = (code: string) => {
-    navigator.clipboard.writeText(code);
-    setToastMsg(`Promo code '${code}' copied to clipboard!`);
-  };
+  if (q.isPending) return <div className="space-y-4">{header}<LoadingBlock label="Loading affiliate programme…" /></div>;
+  if (q.isError) return <div className="space-y-4">{header}<ErrorBlock error={q.error} onRetry={() => q.refetch()} /></div>;
 
-  const handlePayoutPromoter = (name: string, amount: number) => {
-    setToastMsg(`Payout of EGP ${amount.toLocaleString()} dispatched to ${name}.`);
-  };
-
-  const handleCreateCode = () => {
-    setToastMsg("Opening affiliate campaign & promo code creation modal...");
-  };
+  const p = q.data;
+  const cur = p.currency;
+  const f = p.funnel;
+  const referrals12m = p.trend.reduce((a, x) => a + x.subscribers, 0);
+  const subsTotal = p.subscription_payments.paid + p.subscription_payments.pending + p.subscription_payments.failed;
 
   return (
-    <div className="flex flex-col gap-6 p-6">
-      {toastMsg && <Toast msg={toastMsg} onClose={() => setToastMsg(null)} />}
+    <div className="space-y-5">
+      {header}
 
-      {/* Header */}
-      <SectionHeader
-        title="Affiliate & Commission Engine"
-        subtitle="Multi-vertical commission rate rules, promoter network tiers & payout distribution"
-        actions={
-          <div className="flex items-center gap-2">
-            <OutlineBtn onClick={() => setToastMsg("Exporting affiliate network ledger...")}>
-              <Download size={14} className="mr-1" />
-              {t("Export Matrix")}
-            </OutlineBtn>
-            <PrimaryBtn onClick={handleCreateCode}>
-              <Plus size={14} className="mr-1" />
-              {t("Create Promo Code")}
-            </PrimaryBtn>
+      <div className="grid grid-cols-2 xl:grid-cols-4 gap-3.5">
+        <KPICard title="Marketers" value={num(f.applied)} sub={`${num(f.active)} ${t("active")} · ${num(f.pending)} ${t("awaiting review")}`}
+          icon={<Megaphone size={15} />} accent={C.gold} />
+        <KPICard title="Referrals (12 months)" value={num(referrals12m)} sub={`${num(f.with_referrals)} ${t("marketers with at least one referral")}`}
+          icon={<Users size={15} />} accent={C.green} />
+        <KPICard title="Commission earned" value={money(p.profit.earned, cur)} sub={`${money(p.profit.pending, cur)} ${t("on hold for 14 days")}`}
+          icon={<DollarSign size={15} />} accent={C.purple} />
+        <KPICard title="Withdrawn" value={money(p.profit.withdrawn, cur)}
+          sub={p.profit.requested_count > 0 ? `${money(p.profit.requested, cur)} ${t("requested")} (${num(p.profit.requested_count)})` : t("No open withdrawal request")}
+          icon={<Wallet size={15} />} accent={C.blueMid} />
+      </div>
+
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
+        <Panel title="Marketer funnel" subtitle="From application to first referral">
+          <Bar label="Applied" value={f.applied} max={f.applied} color={C.textMuted} />
+          <Bar label="Approved" value={f.approved} max={f.applied} color={C.blueMid} hint="active or paused" />
+          <Bar label="Active" value={f.active} max={f.applied} color={C.green} />
+          <Bar label="With referrals" value={f.with_referrals} max={f.applied} color={C.gold} />
+          <div className="flex gap-4 text-[11px] mt-2" style={{ color: C.textMuted }}>
+            <span>{t("Pending")}: <b style={{ color: C.orange }}>{num(f.pending)}</b></span>
+            <span>{t("Rejected")}: <b style={{ color: C.red }}>{num(f.rejected)}</b></span>
           </div>
-        }
-      />
+        </Panel>
 
-      {/* KPI Cards Strip */}
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
-        <KPICard
-          title="Active Promoters"
-          value="284 Marketers"
-          sub="Across all 7 verticals"
-          trend="+12.4%"
-          trendUp={true}
-          icon={<Megaphone size={16} />}
-          accent={C.purple}
-        />
-        <KPICard
-          title="Referred GMV"
-          value="EGP 1,840,000"
-          sub="18.2% total platform sales"
-          trend="+22.5%"
-          trendUp={true}
-          icon={<TrendingUp size={16} />}
-          accent={C.green}
-        />
-        <KPICard
-          title="Commissions Paid"
-          value="EGP 147,200"
-          sub="Current month payout volume"
-          trend="+15.1%"
-          trendUp={true}
-          icon={<Wallet size={16} />}
-          accent={C.blue}
-        />
-        <KPICard
-          title="Conversion Rate"
-          value="8.4%"
-          sub="Lead-to-booking conversion"
-          trend="+1.2%"
-          trendUp={true}
-          icon={<Percent size={16} />}
-          accent={C.gold}
-        />
-      </div>
+        <Panel title="Commission flow" subtitle="Where marketer commission currently sits">
+          <FlowRow label="Earned" hint="All commission from attributed subscribers" value={p.profit.earned} currency={cur} color={C.purple} />
+          <FlowRow label="On hold" hint="Referrals younger than 14 days" value={p.profit.pending} currency={cur} color={C.orange} />
+          <FlowRow label="Released" hint="Moved to balances by the nightly job" value={p.profit.released} currency={cur} color={C.green} />
+          <FlowRow label="Available balances" hint="What marketers can withdraw now" value={p.profit.available} currency={cur} color={C.gold} />
+          <FlowRow label="Requested" hint="Pending withdrawal requests" value={p.profit.requested} currency={cur} color={C.blueMid} />
+          <FlowRow label="Withdrawn" hint="Approved withdrawals" value={p.profit.withdrawn} currency={cur} color={C.textSecondary} />
+        </Panel>
 
-      {/* Multi-Vertical Commission Rate Rules Table */}
-      <div className="rounded-xl border p-5" style={{ background: C.card, borderColor: C.border }}>
-        <div className="flex items-center justify-between mb-4">
-          <div>
-            <h3 className="text-sm font-bold" style={{ color: C.textPrimary }}>{t("Multi-Vertical Commission Share Rules")}</h3>
-            <p className="text-xs mt-0.5" style={{ color: C.textSecondary }}>{t("Base take rates and promoter payout tiers per vertical module")}</p>
-          </div>
-          <OutlineBtn small onClick={() => setToastMsg("Commission rule editor modal opened.")}>
-            <Settings size={13} className="mr-1" />
-            {t("Edit Rate Rules")}
-          </OutlineBtn>
-        </div>
-
-        <TableWrapper>
-          <thead>
-            <tr>
-              <Th>Vertical Module</Th>
-              <Th>Base Platform Take</Th>
-              <Th>Affiliate Commission Share</Th>
-              <Th>Platinum Tier Multiplier</Th>
-              <Th>Min Payout Threshold</Th>
-              <Th>Status</Th>
-            </tr>
-          </thead>
-          <tbody>
-            {MOCK_RULES.map((rule) => (
-              <tr key={rule.vertical} className="hover:bg-gray-50/50 transition-colors">
-                <Td>
-                  <span className="font-semibold text-sm" style={{ color: C.textPrimary }}>{t(rule.vertical)}</span>
-                </Td>
-                <Td mono>{rule.baseTakeRate}</Td>
-                <Td mono>
-                  <span className="font-bold text-blue-600">{rule.affiliateShare}</span>
-                </Td>
-                <Td mono>
-                  <span className="px-2 py-0.5 rounded bg-purple-50 text-purple-700 font-semibold text-xs">
-                    {rule.platinumMultiplier}
-                  </span>
-                </Td>
-                <Td mono>{rule.minPayout}</Td>
-                <Td>
-                  <StatusBadge status={rule.status} />
-                </Td>
-              </tr>
-            ))}
-          </tbody>
-        </TableWrapper>
-      </div>
-
-      {/* Promoter Network Leaderboard */}
-      <div className="flex flex-col md:flex-row items-stretch md:items-center justify-between gap-4">
-        <SearchBar
-          placeholder="Search promoter name, ID, or promo code..."
-          value={search}
-          onChange={setSearch}
-        />
-
-        <div className="flex items-center gap-2">
-          <select
-            value={tierFilter}
-            onChange={e => setTierFilter(e.target.value)}
-            className="px-3 py-2 rounded-lg border text-xs outline-none cursor-pointer"
-            style={{ background: C.card, borderColor: C.border, color: C.textPrimary }}
-          >
-            <option value="all">{t("All Tiers")}</option>
-            <option value="Platinum">{t("Platinum Tier")}</option>
-            <option value="Gold">{t("Gold Tier")}</option>
-            <option value="Silver">{t("Silver Tier")}</option>
-          </select>
-        </div>
-      </div>
-
-      <TableWrapper>
-        <thead>
-          <tr>
-            <Th>Promoter Name</Th>
-            <Th>Tier Level</Th>
-            <Th>Promo Code</Th>
-            <Th>Active Referrals</Th>
-            <Th>Points Earned</Th>
-            <Th>GMV Generated</Th>
-            <Th>Pending Balance</Th>
-            <Th right>Actions</Th>
-          </tr>
-        </thead>
-        <tbody>
-          {filteredPromoters.map((p) => (
-            <tr key={p.id} className="hover:bg-gray-50/50 transition-colors">
-              <Td>
-                <div className="flex items-center gap-3">
-                  <Avatar name={p.name} size={34} />
-                  <div>
-                    <div className="font-semibold text-sm" style={{ color: C.textPrimary }}>{p.name}</div>
-                    <div className="text-xs font-mono" style={{ color: C.textMuted }}>{p.id} • {p.phone}</div>
-                  </div>
-                </div>
-              </Td>
-              <Td>
-                <span className="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-semibold"
-                  style={{
-                    background: p.tier === "Platinum" ? "#EFF6FF" : p.tier === "Gold" ? "#FEF3C7" : "#F1F5F9",
-                    color: p.tier === "Platinum" ? "#1D4ED8" : p.tier === "Gold" ? "#D97706" : "#475569",
-                  }}>
-                  ⭐ {p.tier}
-                </span>
-              </Td>
-              <Td mono>
-                <button
-                  onClick={() => handleCopyCode(p.promoCode)}
-                  className="px-2 py-1 rounded border bg-gray-50 text-xs font-semibold flex items-center gap-1 hover:bg-gray-100 transition-colors"
-                  style={{ borderColor: C.border, color: C.textPrimary }}
-                >
-                  <span>{p.promoCode}</span>
-                  <Copy size={11} className="text-gray-400" />
-                </button>
-              </Td>
-              <Td mono>{p.referralsCount} {t("users")}</Td>
-              <Td mono>{p.points.toLocaleString()} pts</Td>
-              <Td mono>EGP {p.generatedGMV.toLocaleString()}</Td>
-              <Td mono>
-                <span className="font-bold text-purple-600">EGP {p.pendingBalance.toLocaleString()}</span>
-              </Td>
-              <Td right>
-                <div className="flex items-center justify-end gap-1.5">
-                  <button
-                    onClick={() => handlePayoutPromoter(p.name, p.pendingBalance)}
-                    className="px-2.5 py-1 rounded-lg border text-xs font-medium bg-purple-50 text-purple-700 hover:bg-purple-100 transition-colors"
-                    style={{ borderColor: C.purpleLight }}
-                  >
-                    {t("Pay Now")}
-                  </button>
-                </div>
-              </Td>
-            </tr>
+        <Panel title="Top marketers" subtitle="By commission earned">
+          {p.top_marketers.length === 0 ? <EmptyNote label="No marketer has referred anyone yet." /> : p.top_marketers.map(m => (
+            <button key={m.id} onClick={() => navigate(`/financial/marketers/${m.id}`)}
+              className="w-full flex items-center justify-between gap-3 py-2 border-b last:border-b-0 text-start hover:bg-slate-500/5" style={{ borderColor: C.border }}>
+              <div className="min-w-0">
+                <div className="text-xs font-semibold truncate" style={{ color: C.textPrimary }} dir="auto">{partyName(m.owner)}</div>
+                <div className="text-[11px] font-mono" style={{ color: C.textMuted }}>{m.code}</div>
+              </div>
+              <div className="text-end shrink-0">
+                <div className="text-xs font-mono" style={{ color: C.textPrimary }}>{money(m.profit.earned, cur)}</div>
+                <div className="text-[11px]" style={{ color: C.textMuted }}>{num(m.subscribers)} {t("subscribers")}</div>
+              </div>
+            </button>
           ))}
-        </tbody>
-      </TableWrapper>
+        </Panel>
+      </div>
+
+      <Panel title="Referrals per month" subtitle="Subscribers attributed to a marketer code, last 12 months">
+        <ReferralTrend points={p.trend} currency={cur} />
+      </Panel>
+
+      <div className="grid grid-cols-1 xl:grid-cols-2 gap-4">
+        <div className="space-y-2">
+          <div className="text-sm font-bold" style={{ color: C.textPrimary }}>{t("Discount coupons")}</div>
+          <TableWrapper>
+            <thead><tr><Th>{t("Code")}</Th><Th>{t("Module")}</Th><Th>{t("Discount")}</Th><Th>{t("Uses")}</Th><Th>{t("Last used")}</Th><Th>{t("Status")}</Th></tr></thead>
+            <tbody>
+              {p.coupons.length === 0 ? <EmptyRow cols={6} label="No coupons yet." /> : p.coupons.map(c => (
+                <tr key={c.id}>
+                  <Td mono>{c.code}</Td>
+                  <Td>{c.module ? localized(c.module) : t("All modules")}</Td>
+                  <Td mono>{money(c.discount_amount, cur)}</Td>
+                  <Td><span className="font-mono">{num(c.uses)}</span><span className="block text-xs" style={{ color: C.textMuted }}>{num(c.users)} {t("customers")}</span></Td>
+                  <Td><span style={{ color: C.textMuted }}>{c.last_used_at ? ago(c.last_used_at) : "—"}</span></Td>
+                  <Td><StatusBadge status={c.active ? "active" : "inactive"} /></Td>
+                </tr>
+              ))}
+            </tbody>
+          </TableWrapper>
+        </div>
+
+        <div className="space-y-2">
+          <div className="flex items-center justify-between gap-2 flex-wrap">
+            <div className="text-sm font-bold" style={{ color: C.textPrimary }}>{t("Provider plans")}</div>
+            <div className="text-[11px]" style={{ color: C.textMuted }}>
+              {num(subsTotal)} {t("subscriptions")} · {num(p.subscription_payments.paid)} {t("paid")} · {num(p.subscription_payments.pending)} {t("payment pending")} · {num(p.subscription_payments.failed)} {t("failed")}
+            </div>
+          </div>
+          <TableWrapper>
+            <thead><tr><Th>{t("Plan")}</Th><Th>{t("Price")}</Th><Th>{t("Subscriptions")}</Th><Th>{t("Active")}</Th><Th>{t("Paid")}</Th><Th>{t("Paid monthly fees")}</Th></tr></thead>
+            <tbody>
+              {p.plans.length === 0 ? <EmptyRow cols={6} label="No plans yet." /> : p.plans.map(pl => (
+                <tr key={pl.id}>
+                  <Td><span className="font-medium" dir="auto">{pl.name}</span></Td>
+                  <Td><span className="font-mono">{money(pl.price, cur)}</span><span className="block text-xs" style={{ color: C.textMuted }}>{t(pl.duration)}</span></Td>
+                  <Td mono>{num(pl.subscriptions)}</Td>
+                  <Td mono>{num(pl.active)}</Td>
+                  <Td mono>{num(pl.paid)}</Td>
+                  <Td mono>{money(pl.paid_monthly_fees, cur)}</Td>
+                </tr>
+              ))}
+            </tbody>
+          </TableWrapper>
+        </div>
+      </div>
     </div>
   );
 }
