@@ -35,6 +35,8 @@ export function StatusBadge({ status }: { status: string }) {
     high:         { bg: C.redLight,    text: C.red,       label: "High" },
     medium:       { bg: C.orangeLight, text: C.orange,    label: "Medium" },
     low:          { bg: "#F0F4FF",     text: "#4F46E5",   label: "Low" },
+    critical:     { bg: C.red,         text: "#fff",      label: "Critical" },
+    moderate:     { bg: C.orangeLight, text: C.orange,    label: "Moderate" },
     // Booking statuses as stored by the backend
     accepted:         { bg: C.blueLight,   text: C.blueMid,   label: "Accepted" },
     confirmed:        { bg: C.blueLight,   text: C.blueMid,   label: "Confirmed" },
@@ -53,6 +55,7 @@ export function StatusBadge({ status }: { status: string }) {
     no_show:          { bg: C.redLight,    text: C.red,       label: "No Show" },
     not_attend:       { bg: C.redLight,    text: C.red,       label: "No Show" },
     expired:          { bg: C.redLight,    text: C.red,       label: "Expired" },
+    required:         { bg: C.orangeLight, text: C.orange,    label: "Required" },
     credit:           { bg: C.greenLight,  text: C.greenText, label: "Credit" },
     debit:            { bg: C.redLight,    text: C.red,       label: "Debit" },
     // Support ticket statuses (derived by the admin API)
