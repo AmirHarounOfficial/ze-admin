@@ -1235,3 +1235,142 @@ export interface SecurityOverview {
   policy: { password_max_age_days: number; dormant_after_days: number; access_token_hours: number };
   admin_list: SecurityAdminRow[];
 }
+
+// ── Operations: maps, incidents, service quality ────────────────────────
+/** Booking verticals with home / car / roadside split out of "services". */
+export type OpsVertical = "home" | "car" | "roadside" | "services" | "property" | "food" | "parcel" | "restaurant";
+
+/** Where a map marker or incident opens in the dashboard. */
+export type OpsTarget =
+  | { kind: "booking"; vertical: VerticalKey; id: number }
+  | { kind: "food_order" | "parcel" | "driver" | "captain" | "provider" | "restaurant" | "property" | "refund" | "ticket"; id: number };
+
+export type LiveLayerKey = "food_order" | "food_driver" | "service_booking" | "captain" | "parcel" | "property_stay" | "reservation";
+
+export interface LivePoint {
+  key: string;
+  layer: LiveLayerKey;
+  vertical: OpsVertical;
+  id: number;
+  reference: string | null;
+  status: string | null;
+  lat: number;
+  lng: number;
+  title: Localized | string | null;
+  subtitle: string | null;
+  customer: { name: string | null; phone: string | null } | null;
+  person: { role: "driver" | "provider" | "captain"; id: number; name: string | null; phone: string | null } | null;
+  created_at: string | null;
+  scheduled_for: string | null;
+  due_at: string | null;
+  overdue: boolean;
+  /** Pickup / restaurant point for deliveries. */
+  from: { lat: number; lng: number } | null;
+  target: OpsTarget | null;
+}
+
+export interface MapBounds { south: number; north: number; west: number; east: number }
+
+export interface LiveMap {
+  generated_at: string;
+  layers: { key: LiveLayerKey; on_map: number; total: number; truncated: boolean; offline?: number }[];
+  points: LivePoint[];
+  bounds: MapBounds | null;
+}
+
+export type CoverageGrid = "city" | "district";
+
+export interface CoverageCell { key: string; lat: number; lng: number; total: number; by_vertical: Partial<Record<OpsVertical, number>> }
+
+export interface SupplyPoint {
+  kind: "provider_area" | "restaurant" | "property";
+  id: number; lat: number; lng: number; name: string | null; city: string | null; target: OpsTarget;
+}
+
+export interface CoverageMap {
+  period: { key: ServiceModulePeriod; from: string | null; to: string };
+  grid: CoverageGrid;
+  verticals: { key: OpsVertical; bookings: number; located: number }[];
+  cells: CoverageCell[];
+  cells_total: number;
+  supply: SupplyPoint[];
+  cities: { city: string; providers: number; provider_areas: number; restaurants: number; listings: number; bookings: number }[];
+  bounds: MapBounds | null;
+}
+
+export type IncidentType =
+  | "emergency_alert" | "unaccepted_food_order" | "late_food_order" | "stale_service_booking"
+  | "stale_property_booking" | "stale_reservation" | "stuck_parcel" | "pending_refund" | "support_waiting";
+export type IncidentSeverity = "critical" | "high" | "moderate";
+
+export interface Incident {
+  key: string;
+  type: IncidentType;
+  severity: IncidentSeverity;
+  id: number;
+  reference: string | null;
+  vertical: OpsVertical | null;
+  status: string | null;
+  /** Restaurant / service / property name, alert type, refund reason or the customer's last message. */
+  title: Localized | string | null;
+  customer: { name: string | null; phone: string | null } | null;
+  party: { role: "driver" | "provider" | "restaurant" | "agent"; id: number; name: string | null; phone?: string | null } | null;
+  amount: number | null;
+  currency: string;
+  location: { lat: number; lng: number } | null;
+  due_at: string | null;
+  /** When the rule was first breached. */
+  since: string | null;
+  overdue_minutes: number;
+  last_update_at: string | null;
+  created_at: string | null;
+  target: OpsTarget | null;
+}
+
+export interface IncidentSummary {
+  generated_at: string;
+  total: number;
+  by_severity: Record<IncidentSeverity, number>;
+  by_type: { type: IncidentType; count: number; critical: number; high: number; moderate: number; truncated: boolean }[];
+  thresholds: Record<string, number>;
+}
+
+export interface IncidentPage extends Paginated<Incident> { summary: IncidentSummary }
+
+
+export interface QualityProvider {
+  id: number;
+  name: string | null;
+  role: string | null;
+  verticals: VerticalKey[];
+  rating: { average: number | null; count: number; low: number };
+  bookings: number;
+  closed: number;
+  completed: number;
+  cancelled: number;
+  no_show: number;
+  /** Cancelled + no-show over closed bookings. */
+  cancellation_rate: number | null;
+}
+
+export interface ServiceQuality {
+  period: { key: ServiceModulePeriod; from: string | null; to: string };
+  thresholds: { min_reviews: number; min_bookings: number };
+  ratings: {
+    average: number | null;
+    count: number;
+    low: number;
+    previous_average: number | null;
+    previous_count: number | null;
+    by_source: { source: ReviewSource; average: number | null; count: number; low: number; previous_average: number | null }[];
+    bucket: "day" | "week" | "month";
+    trend: { bucket: string; average: number; count: number; by_source: Partial<Record<ReviewSource, { average: number | null; count: number }>> }[];
+  };
+  verticals: {
+    key: OpsVertical; bookings: number; open: number; completed: number; cancelled: number; no_show: number;
+    completion_rate: number | null; cancellation_rate: number | null; no_show_rate: number | null;
+    rating: { average: number | null; count: number };
+  }[];
+  categories: { id: number; name: Localized | null; vertical: OpsVertical; average: number | null; count: number; low: number }[];
+  providers: { lowest_rated: QualityProvider[]; most_cancelled: QualityProvider[] };
+}

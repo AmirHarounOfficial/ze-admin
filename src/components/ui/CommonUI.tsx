@@ -35,6 +35,8 @@ export function StatusBadge({ status }: { status: string }) {
     high:         { bg: C.redLight,    text: C.red,       label: "High" },
     medium:       { bg: C.orangeLight, text: C.orange,    label: "Medium" },
     low:          { bg: "#F0F4FF",     text: "#4F46E5",   label: "Low" },
+    critical:     { bg: C.red,         text: "#fff",      label: "Critical" },
+    moderate:     { bg: C.orangeLight, text: C.orange,    label: "Moderate" },
     // Booking statuses as stored by the backend
     accepted:         { bg: C.blueLight,   text: C.blueMid,   label: "Accepted" },
     confirmed:        { bg: C.blueLight,   text: C.blueMid,   label: "Confirmed" },

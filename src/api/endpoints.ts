@@ -14,6 +14,7 @@ import type {
   DeliveryDriverStats, DeliveryDriverDetail,
   AccessAdmin, AccessOverview, AccessRole, AuditEntry, AuditEntryDetail, AuditListParams, AuditMeta, GeneralSettingsInput,
   IntegrationsOverview, SecurityOverview, SystemSettings,
+  CoverageGrid, CoverageMap, IncidentPage, IncidentSeverity, IncidentType, LiveMap, ServiceQuality,
   AdminActivityPage, AffiliateProgram, MarketerDetail, MarketerStats, MarketerStatus, MarketerSubscriberRow, MarketerSummary, MarketerType,
 } from "./types";
 
@@ -125,6 +126,7 @@ export const bookingsApi = {
   list: (params: BookingListParams) => api<Paginated<LedgerBooking>>("/bookings", { query: { ...params } }),
   stats: (period: BookingsPeriod) => api<Data<BookingStats>>("/bookings/stats", { query: { period } }).then(r => r.data),
   get: (vertical: VerticalKey, id: number | string) => api<Data<BookingDetail>>(`/bookings/${vertical}/${id}`).then(r => r.data),
+  quality: (period: ServiceModulePeriod) => api<Data<ServiceQuality>>("/bookings/quality", { query: { period } }).then(r => r.data),
 };
 
 // ── Finance ─────────────────────────────────────────────────────────────
@@ -193,6 +195,8 @@ export interface ReviewListParams {
   min_rating?: number;
   with_comment?: boolean;
   search?: string;
+  /** Y-m-d: reviews created on or after. */
+  from?: string;
   page?: number;
   per_page?: number;
 }
@@ -398,4 +402,20 @@ export const systemApi = {
   updateSettings: (body: GeneralSettingsInput) =>
     api<Data<SystemSettings>>("/system/settings", { method: "PUT", body }).then(r => r.data),
   integrations: () => api<Data<IntegrationsOverview>>("/system/integrations").then(r => r.data),
+};
+
+// ── Operations: maps and incident board ─────────────────────────────────
+export interface IncidentListParams {
+  type?: IncidentType;
+  severity?: IncidentSeverity;
+  search?: string;
+  page?: number;
+  per_page?: number;
+}
+
+export const operationsApi = {
+  liveMap: () => api<Data<LiveMap>>("/operations/live-map").then(r => r.data),
+  coverage: (period: ServiceModulePeriod, grid: CoverageGrid) =>
+    api<Data<CoverageMap>>("/operations/coverage", { query: { period, grid } }).then(r => r.data),
+  incidents: (params: IncidentListParams) => api<IncidentPage>("/operations/incidents", { query: { ...params } }),
 };
