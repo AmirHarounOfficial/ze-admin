@@ -1,6 +1,7 @@
 import React from "react";
 import { createBrowserRouter, Navigate } from "react-router";
 import { RootLayout } from "@/components/layout/RootLayout";
+import { session } from "@/api/session";
 
 // Auth
 import { PreloaderScreen } from "@/pages/auth/PreloaderScreen";
@@ -118,16 +119,14 @@ import { MyProfilePage } from "@/pages/account/MyProfilePage";
 import { AccountSecurityPage } from "@/pages/account/AccountSecurityPage";
 
 function ProtectedLayout() {
-  const isAuth = typeof window !== "undefined" && localStorage.getItem("zetime_auth") === "true";
-  if (!isAuth) {
+  if (!session.isAuthenticated()) {
     return <Navigate to="/login" replace />;
   }
   return <RootLayout />;
 }
 
 function PublicAuthRoute({ children }: { children: React.ReactNode }) {
-  const isAuth = typeof window !== "undefined" && localStorage.getItem("zetime_auth") === "true";
-  if (isAuth) {
+  if (session.isAuthenticated()) {
     return <Navigate to="/overview" replace />;
   }
   return <>{children}</>;
