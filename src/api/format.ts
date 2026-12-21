@@ -64,3 +64,22 @@ export const VERTICAL_COLORS: Record<VerticalKey, string> = {
   parcel: "#06854d",
   restaurant: "#EF4444",
 };
+
+const CODE_LABELS: Record<string, string> = {
+  bank_transfer: "Bank transfer",
+  instapay: "InstaPay",
+  cash: "Cash",
+  card: "Card",
+  wallet: "Wallet",
+  online: "Online payment",
+  visa: "Card",
+  system: "System",
+};
+
+/** Human label for a backend code such as a payment method ("bank_transfer" → "Bank transfer"). */
+export function codeLabel(code: string | null | undefined): string {
+  if (!code) return "—";
+  const key = code.toLowerCase();
+  const label = CODE_LABELS[key] ?? key.replace(/_/g, " ").replace(/^\w/, c => c.toUpperCase());
+  return t(label);
+}

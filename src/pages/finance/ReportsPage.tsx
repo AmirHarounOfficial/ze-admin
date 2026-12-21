@@ -1,109 +1,141 @@
 import React, { useState } from "react";
-import { DollarSign, TrendingUp, Wallet, ArrowDownUp, Download } from "lucide-react";
-import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from "recharts";
+import { useQuery } from "@tanstack/react-query";
+import { DollarSign, TrendingUp, Wallet, ArrowDownUp, Download, Landmark } from "lucide-react";
+import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Legend } from "recharts";
 import { C } from "@/theme";
 import { t } from "@/i18n";
 import { KPICard, IconBtn, SectionHeader, TableWrapper, Th, Td } from "@/components/ui/CommonUI";
+import { ErrorBlock, LoadingBlock } from "@/components/ui/DataStates";
+import { PeriodSwitch, RefreshButton } from "@/components/ui/Toolbar";
+import { financeApi, OverviewPeriod } from "@/api/endpoints";
+import { money, trendOf, verticalLabel, VERTICAL_COLORS } from "@/api/format";
+import type { FinanceReportPoint } from "@/api/types";
 
-const reportMonths = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul"];
-const reportsData = {
-  gmv:      [820000, 932000, 1010000, 940000, 1150000, 1090000, 1280000],
-  revenue:  [41000,  46600,  50500,   47000,  57500,   54500,   64000],
-  payouts:  [620000, 710000, 770000,  720000, 880000,  840000,  980000],
-  refunds:  [12000,  14500,  11000,   16000,  9800,    13200,   10400],
-};
-
-const serviceRevenue = [
-  { name: "Home Services",  gmv: 312000, revenue: 15600, commRate: "5.0%", color: C.green  },
-  { name: "Food Delivery",  gmv: 280000, revenue: 11200, commRate: "4.0%", color: C.orange },
-  { name: "Property",       gmv: 240000, revenue: 12000, commRate: "5.0%", color: C.blue   },
-  { name: "Car Services",   gmv: 180000, revenue: 7200,  commRate: "4.0%", color: C.purple },
-  { name: "Restaurant",     gmv: 160000, revenue: 6400,  commRate: "4.0%", color: C.gold   },
-  { name: "Roadside",       gmv: 72000,  revenue: 5760,  commRate: "8.0%", color: C.red    },
-  { name: "Parcel",         gmv: 36000,  revenue: 1840,  commRate: "5.1%", color: C.textSecondary },
+const PERIODS: { key: OverviewPeriod; label: string }[] = [
+  { key: "7d", label: "7 Days" },
+  { key: "30d", label: "30 Days" },
+  { key: "90d", label: "90 Days" },
+  { key: "365d", label: "12 Months" },
 ];
 
 export function ReportsPage() {
-  const [period, setPeriod] = useState("Jul 2025");
-  const periods = ["Jan 2025", "Feb 2025", "Mar 2025", "Apr 2025", "May 2025", "Jun 2025", "Jul 2025"];
-  const chartData = reportMonths.map((m, i) => ({
-    month: m,
-    gmv:     reportsData.gmv[i],
-    revenue: reportsData.revenue[i],
-    payouts: reportsData.payouts[i],
-    refunds: reportsData.refunds[i],
-  }));
+  const [period, setPeriod] = useState<OverviewPeriod>("30d");
+  const summary = useQuery({ queryKey: ["finance", "summary", period], queryFn: () => financeApi.summary(period) });
+  const report = useQuery({ queryKey: ["finance", "report", 12], queryFn: () => financeApi.report(12) });
+  const s = summary.data;
+  const cur = s?.currency ?? "EGP";
+  const trendLabel = "vs previous period";
 
   return (
     <div className="space-y-5">
-      <div className="flex items-center justify-between">
-        <div className="flex gap-2">
-          {periods.map(p => (
-            <button key={p} onClick={() => setPeriod(p)}
-              className="text-xs px-3 py-1.5 rounded-lg font-medium"
-              style={{ background: period === p ? C.gold : C.card, color: period === p ? "#fff" : C.textSecondary, border: `1px solid ${period === p ? C.gold : C.border}` }}>
-              {p}
-            </button>
-          ))}
+      <div className="p-3.5 rounded-2xl border flex flex-col md:flex-row items-start md:items-center justify-between gap-3"
+        style={{ background: C.card, borderColor: C.border }}>
+        <PeriodSwitch value={period} options={PERIODS} onChange={setPeriod} />
+        <div className="flex items-center gap-2">
+          <IconBtn icon={<Download size={12} />} label={t("Export CSV")} onClick={() => report.data && downloadCsv(report.data)} />
+          <RefreshButton busy={summary.isFetching || report.isFetching} onClick={() => { summary.refetch(); report.refetch(); }} />
         </div>
-        <IconBtn icon={<Download size={12} />} label={t("Export PDF")} />
       </div>
 
-      <div className="grid grid-cols-4 gap-4">
-        <KPICard title={t("Gross GMV")}     value="EGP 1.28M"  sub={t("Jul 2025")}       trend="+17.4%"  trendUp icon={<DollarSign size={15} />}  accent={C.green}  />
-        <KPICard title={t("Net Revenue")}   value="EGP 64,000" sub={t("5% avg take")}    trend="+17.4%"  trendUp icon={<TrendingUp size={15} />}  accent={C.blue}   />
-        <KPICard title={t("Total Payouts")} value="EGP 980K"   sub={t("To providers")}   trend="+16.7%"  trendUp icon={<Wallet size={15} />}      accent={C.purple} />
-        <KPICard title={t("Refunds")}       value="EGP 10,400" sub={t("0.8% of GMV")}    trend="-21.2%"  trendUp={false} icon={<ArrowDownUp size={15} />} accent={C.red} />
-      </div>
+      {summary.isPending ? <LoadingBlock label="Loading metrics…" height={130} /> : summary.isError ? (
+        <ErrorBlock error={summary.error} onRetry={() => summary.refetch()} />
+      ) : s && (
+        <>
+          <div className="grid grid-cols-2 xl:grid-cols-4 gap-4">
+            <KPICard title={t("Gross GMV")} value={money(s.kpis.gmv.value, cur, true)} sub={t("Completed bookings, all verticals")}
+              {...trendOf(s.kpis.gmv)} trendLabel={trendLabel} icon={<DollarSign size={15} />} accent={C.green} />
+            <KPICard title={t("Net Revenue")} value={money(s.kpis.revenue.value, cur)}
+              sub={s.take_rate === null ? t("Commission and service fees") : `${s.take_rate}% ${t("take rate")}`}
+              {...trendOf(s.kpis.revenue)} trendLabel={trendLabel} icon={<TrendingUp size={15} />} accent={C.blue} />
+            <KPICard title={t("Total Payouts")} value={money(s.kpis.payouts.value, cur)} sub={t("Providers and marketers")}
+              {...trendOf(s.kpis.payouts)} trendLabel={trendLabel} icon={<Wallet size={15} />} accent={C.purple} />
+            <KPICard title={t("Refunds")} value={money(s.kpis.refunds.value, cur)} sub={t("Approved in period")}
+              {...trendOf(s.kpis.refunds, true)} trendLabel={trendLabel} icon={<ArrowDownUp size={15} />} accent={C.red} />
+          </div>
+
+          <div className="rounded-xl border p-5" style={{ background: C.card, borderColor: C.border }}>
+            <SectionHeader title={t("Money the platform holds for others")} subtitle={t("Right now, not limited to the period")} />
+            <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 mt-2">
+              {[
+                { label: "Customer wallet balances", value: s.liabilities.customer_wallets },
+                { label: "Pending provider payouts", value: s.liabilities.pending_provider_payouts },
+                { label: "Pending marketer withdrawals", value: s.liabilities.pending_marketer_withdrawals },
+                { label: "Pending refunds", value: s.liabilities.pending_refunds },
+              ].map(l => (
+                <div key={l.label} className="rounded-lg p-3" style={{ background: C.bg }}>
+                  <div className="text-xs flex items-center gap-1" style={{ color: C.textMuted }}><Landmark size={11} />{t(l.label)}</div>
+                  <div className="text-base font-bold font-mono mt-1" style={{ color: C.textPrimary }}>{money(l.value, cur)}</div>
+                </div>
+              ))}
+            </div>
+          </div>
+        </>
+      )}
 
       <div className="rounded-xl border p-5" style={{ background: C.card, borderColor: C.border }}>
-        <SectionHeader title={t("Monthly Financial Trend")} subtitle={t("GMV, Revenue, Payouts & Refunds (YTD)")} />
-        <ResponsiveContainer width="100%" height={240}>
-          <BarChart data={chartData} margin={{ top: 5, right: 10, left: 0, bottom: 0 }}>
-            <CartesianGrid strokeDasharray="3 3" stroke={C.border} />
-            <XAxis dataKey="month" tick={{ fontSize: 11, fill: C.textMuted }} axisLine={false} tickLine={false} />
-            <YAxis tick={{ fontSize: 11, fill: C.textMuted }} axisLine={false} tickLine={false} tickFormatter={v => `${(v / 1000).toFixed(0)}k`} />
-            <Tooltip contentStyle={{ border: `1px solid ${C.border}`, borderRadius: 8, fontSize: 12 }} formatter={(v: number) => `EGP ${v.toLocaleString()}`} />
-            <Bar key="bar-gmv"     dataKey="gmv"     fill={C.green}  name="GMV"     radius={[2,2,0,0]} />
-            <Bar key="bar-rev"     dataKey="revenue" fill={C.blue}   name="Revenue" radius={[2,2,0,0]} />
-            <Bar key="bar-pay"     dataKey="payouts" fill={C.purple} name="Payouts" radius={[2,2,0,0]} />
-          </BarChart>
-        </ResponsiveContainer>
+        <SectionHeader title={t("Monthly Financial Trend")} subtitle={t("GMV, revenue, payouts and refunds — last 12 months")} />
+        {report.isPending ? <LoadingBlock height={240} /> : report.isError ? <ErrorBlock error={report.error} onRetry={() => report.refetch()} /> : (
+          <ResponsiveContainer width="100%" height={260}>
+            <BarChart data={report.data} margin={{ top: 5, right: 10, left: 0, bottom: 0 }}>
+              <CartesianGrid strokeDasharray="3 3" stroke={C.border} />
+              <XAxis dataKey="month" tick={{ fontSize: 11, fill: C.textMuted }} axisLine={false} tickLine={false} />
+              <YAxis tick={{ fontSize: 11, fill: C.textMuted }} axisLine={false} tickLine={false} tickFormatter={v => money(v, cur, true)} width={70} />
+              <Tooltip contentStyle={{ background: C.card, borderColor: C.border, borderRadius: 8, fontSize: 12, color: C.textPrimary }} formatter={(v: number) => money(v, cur)} />
+              <Legend wrapperStyle={{ fontSize: 11 }} />
+              <Bar dataKey="gmv" fill={C.green} name={t("GMV")} radius={[2, 2, 0, 0]} />
+              <Bar dataKey="revenue" fill={C.blue} name={t("Revenue")} radius={[2, 2, 0, 0]} />
+              <Bar dataKey="payouts" fill={C.purple} name={t("Payouts")} radius={[2, 2, 0, 0]} />
+              <Bar dataKey="refunds" fill={C.red} name={t("Refunds")} radius={[2, 2, 0, 0]} />
+            </BarChart>
+          </ResponsiveContainer>
+        )}
       </div>
 
-      <div className="rounded-xl border overflow-hidden" style={{ background: C.card, borderColor: C.border }}>
-        <div className="px-5 py-3.5 border-b text-sm font-semibold" style={{ borderColor: C.border, color: C.textPrimary }}>Revenue by Service — {period}</div>
-        <TableWrapper>
-          <thead><tr><Th>{t("Service")}</Th><Th>GMV</Th><Th>Revenue</Th><Th>{t("Commission Rate")}</Th><Th>{t("Share")}</Th></tr></thead>
-          <tbody>
-            {serviceRevenue.map(s => {
-              const totalRev = serviceRevenue.reduce((a, r) => a + r.revenue, 0);
-              const share = Math.round((s.revenue / totalRev) * 100);
-              return (
-                <tr key={s.name} className="hover:bg-slate-50/60 transition-colors">
+      {s && (
+        <div className="rounded-xl border overflow-hidden" style={{ background: C.card, borderColor: C.border }}>
+          <div className="px-5 py-3.5 border-b text-sm font-semibold" style={{ borderColor: C.border, color: C.textPrimary }}>{t("Revenue by vertical")}</div>
+          <TableWrapper>
+            <thead><tr><Th>{t("Vertical")}</Th><Th>{t("GMV")}</Th><Th>{t("Revenue")}</Th><Th>{t("Take rate")}</Th><Th>{t("Share of GMV")}</Th></tr></thead>
+            <tbody>
+              {s.by_vertical.map(v => (
+                <tr key={v.key}>
                   <Td>
                     <div className="flex items-center gap-2">
-                      <span className="w-2.5 h-2.5 rounded-full" style={{ background: s.color }} />
-                      <span className="font-medium text-sm" style={{ color: C.textPrimary }}>{s.name}</span>
+                      <span className="w-2.5 h-2.5 rounded-full" style={{ background: VERTICAL_COLORS[v.key] }} />
+                      <span className="font-medium text-sm" style={{ color: C.textPrimary }}>{verticalLabel(v.key)}</span>
                     </div>
                   </Td>
-                  <Td mono>EGP {s.gmv.toLocaleString()}</Td>
-                  <Td><span className="font-semibold" style={{ color: C.green }}>EGP {s.revenue.toLocaleString()}</span></Td>
-                  <Td><span className="font-mono text-xs px-2 py-0.5 rounded" style={{ background: C.bg, color: C.textSecondary }}>{s.commRate}</span></Td>
+                  <Td mono>{money(v.gmv, cur)}</Td>
+                  <Td><span className="font-semibold" style={{ color: v.revenue ? C.green : C.textMuted }}>{money(v.revenue, cur)}</span></Td>
+                  <Td><span className="font-mono text-xs px-2 py-0.5 rounded" style={{ background: C.bg, color: C.textSecondary }}>{v.take_rate === null ? "—" : `${v.take_rate}%`}</span></Td>
                   <Td>
                     <div className="flex items-center gap-2">
                       <div className="flex-1 h-1.5 rounded-full" style={{ background: C.border, minWidth: 60 }}>
-                        <div className="h-1.5 rounded-full" style={{ width: `${share}%`, background: s.color }} />
+                        <div className="h-1.5 rounded-full" style={{ width: `${v.share}%`, background: VERTICAL_COLORS[v.key] }} />
                       </div>
-                      <span className="text-xs font-medium" style={{ color: C.textSecondary }}>{share}%</span>
+                      <span className="text-xs font-medium" style={{ color: C.textSecondary }}>{v.share}%</span>
                     </div>
                   </Td>
                 </tr>
-              );
-            })}
-          </tbody>
-        </TableWrapper>
-      </div>
+              ))}
+            </tbody>
+          </TableWrapper>
+          <p className="px-5 py-3 text-[11px] border-t" style={{ borderColor: C.border, color: C.textMuted }}>
+            {t("Food, parcel and restaurant orders don't record a platform fee yet, so their revenue shows as zero.")}
+          </p>
+        </div>
+      )}
     </div>
   );
+}
+
+function downloadCsv(rows: FinanceReportPoint[]) {
+  const header = ["month", "gmv", "revenue", "taxes", "payouts", "refunds"];
+  const csv = [header.join(","), ...rows.map(r => header.map(h => r[h as keyof FinanceReportPoint]).join(","))].join("\n");
+  const url = URL.createObjectURL(new Blob([csv], { type: "text/csv" }));
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = `zetime-finance-report-${new Date().toISOString().slice(0, 10)}.csv`;
+  a.click();
+  URL.revokeObjectURL(url);
 }
