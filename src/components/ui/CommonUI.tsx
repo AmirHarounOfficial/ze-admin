@@ -55,6 +55,11 @@ export function StatusBadge({ status }: { status: string }) {
     expired:          { bg: C.redLight,    text: C.red,       label: "Expired" },
     credit:           { bg: C.greenLight,  text: C.greenText, label: "Credit" },
     debit:            { bg: C.redLight,    text: C.red,       label: "Debit" },
+    // Support ticket statuses (derived by the admin API)
+    awaiting_agent:    { bg: C.redLight,    text: C.red,       label: "Awaiting agent" },
+    awaiting_customer: { bg: C.blueLight,   text: C.blueMid,   label: "Awaiting customer" },
+    closed:            { bg: "#F1F5F9",     text: C.textSecondary, label: "Closed" },
+    hidden:            { bg: "#F1F5F9",     text: C.textSecondary, label: "Hidden" },
   };
   const s = map[status] ?? { bg: "#F1F5F9", text: C.textSecondary, label: status };
   return (

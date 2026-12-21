@@ -1,90 +1,151 @@
 import React, { useState } from "react";
-import { useParams, useNavigate, useOutletContext } from "react-router";
-import { Send, CheckCircle2, UserCheck } from "lucide-react";
+import { useNavigate, useOutletContext, useParams } from "react-router";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { CheckCircle2, RotateCcw, Send } from "lucide-react";
 import { C } from "@/theme";
 import { t } from "@/i18n";
 import { RootCtx } from "@/types";
-import { supportTickets } from "@/mock/mockData";
-import {
-  BackBtn, DetailHeader, OutlineBtn, PrimaryBtn, InfoCard, InfoRow, StatusBadge, Avatar
-} from "@/components/ui/CommonUI";
-
-const ticketMessages: Record<string, { sender: "customer" | "agent" | "system"; name: string; text: string; time: string }[]> = {
-  default: [
-    { sender: "customer", name: "Sara Mohamed",   text: "My AC service was booked for 10 AM and the technician hasn't arrived. It's now 11:30 AM.", time: "10:31 AM" },
-    { sender: "system",   name: "System",         text: "Ticket auto-escalated — provider SLA breach detected (>60 min delay).", time: "10:45 AM" },
-    { sender: "agent",    name: "Agent Hana",     text: "Hi Sara, I'm looking into this now. I've contacted TechHome Cairo and they're dispatching a technician immediately.", time: "10:52 AM" },
-    { sender: "customer", name: "Sara Mohamed",   text: "Thank you. Please make sure this doesn't happen again.", time: "10:54 AM" },
-    { sender: "agent",    name: "Agent Hana",     text: "The technician is now 10 minutes away. We're applying a 20% discount on this booking as compensation. Apologies for the inconvenience.", time: "11:05 AM" },
-  ],
-};
+import { BackBtn, DetailHeader, InfoCard, InfoRow, StatusBadge } from "@/components/ui/CommonUI";
+import { ErrorBlock, LoadingBlock } from "@/components/ui/DataStates";
+import { inputCls, inputStyle } from "@/components/ui/ActionDialog";
+import { MessageThread } from "@/components/support/MessageThread";
+import { supportApi } from "@/api/endpoints";
+import { ApiError } from "@/api/client";
+import { useAuth } from "@/api/useAuth";
+import { dateTime, money, num, verticalLabel } from "@/api/format";
 
 export function TicketDetailPage() {
-  const { id = "TK-1101" } = useParams();
+  const { id = "" } = useParams();
   const navigate = useNavigate();
+  const queryClient = useQueryClient();
   const { showToast } = useOutletContext<RootCtx>();
-  const ticketData = supportTickets.find(x => x.id === id) ?? supportTickets[0];
-  const msgs = ticketMessages.default;
-  const [reply, setReply] = useState("");
+  const { can } = useAuth();
+  const canReply = can("dashboard.support.reply");
+  const [draft, setDraft] = useState("");
+  const [error, setError] = useState<string | null>(null);
 
-  const bubbleStyle = (sender: string) => ({
-    background: sender === "customer" ? C.blueLight : sender === "system" ? C.border : C.greenLight,
-    color: sender === "customer" ? C.blueMid : sender === "system" ? C.textMuted : C.greenText,
+  const detail = useQuery({ queryKey: ["support", "ticket", id], queryFn: () => supportApi.ticket(id), refetchInterval: 20_000 });
+
+  const refresh = () => queryClient.invalidateQueries({ queryKey: ["support"] });
+  const onError = (err: unknown) => setError(err instanceof ApiError ? t(err.message) : t("Something went wrong"));
+
+  const reply = useMutation({
+    mutationFn: (message: string) => supportApi.reply(Number(id), message),
+    onSuccess: res => {
+      setDraft(""); setError(null); refresh();
+      const { realtime, push } = res.meta.delivery;
+      showToast(realtime && push ? t("Reply sent.") : t("Reply saved, but the customer's app may not be notified right away."));
+    },
+    onError,
+  });
+  const assign = useMutation({
+    mutationFn: (adminId: number | null) => supportApi.assign(Number(id), adminId),
+    onSuccess: () => { setError(null); refresh(); showToast(t("Ticket assignment updated.")); },
+    onError,
+  });
+  const setClosed = useMutation({
+    mutationFn: (action: "close" | "reopen") => supportApi.setClosed(Number(id), action),
+    onSuccess: (_r, action) => { setError(null); refresh(); showToast(t(action === "close" ? "Ticket closed." : "Ticket reopened.")); },
+    onError,
   });
 
-  return (
-    <div className="space-y-5">
-      <div className="flex items-center gap-3">
-        <BackBtn to="/support/tickets" />
-        <DetailHeader title={ticketData.issue} id={id} subtitle={`${ticketData.user} · Age: ${ticketData.age}`} badge={ticketData.status}
-          actions={
-            <div className="flex gap-2">
-              <OutlineBtn onClick={() => showToast("Ticket escalated to Tier 2 support.")}><UserCheck size={13} />{t("Escalate")}</OutlineBtn>
-              <PrimaryBtn onClick={() => { showToast("Ticket resolved."); navigate("/support/tickets"); }}>
-                <CheckCircle2 size={13} />{t("Resolve Ticket")}</PrimaryBtn>
-            </div>
-          } />
-      </div>
+  if (detail.isPending) return <LoadingBlock height={320} />;
+  if (detail.isError) return <div className="space-y-4"><BackBtn to="/support/tickets" /><ErrorBlock error={detail.error} onRetry={() => detail.refetch()} /></div>;
 
-      <div className="grid grid-cols-3 gap-4">
-        <div className="col-span-2 rounded-xl border flex flex-col overflow-hidden" style={{ background: C.card, borderColor: C.border, minHeight: 460 }}>
-          <div className="px-5 py-3.5 border-b text-xs font-semibold uppercase tracking-wide" style={{ borderColor: C.border, color: C.textMuted }}>{t("Ticket Thread")}</div>
-          <div className="flex-1 p-5 overflow-y-auto space-y-3">
-            {msgs.map((m, i) => (
-              <div key={i} className={`flex flex-col ${m.sender === "agent" ? "items-end" : "items-start"}`}>
-                <div className="flex items-center gap-2 mb-1 text-xs" style={{ color: C.textMuted }}>
-                  <span className="font-semibold" style={{ color: C.textSecondary }}>{m.name}</span>
-                  <span>· {m.time}</span>
-                </div>
-                <div className="max-w-md px-4 py-2.5 rounded-xl text-xs leading-relaxed" style={bubbleStyle(m.sender)}>
-                  {m.text}
-                </div>
+  const { ticket, messages, customer, agents } = detail.data;
+  const closed = ticket.status === "closed";
+  const busy = reply.isPending || assign.isPending || setClosed.isPending;
+  const send = () => { const m = draft.trim(); if (m && !busy) reply.mutate(m); };
+
+  return (
+    <div className="space-y-4">
+      <BackBtn to="/support/tickets" />
+      <DetailHeader title="Support ticket" id={ticket.reference} badge={ticket.status}
+        subtitle={`${t("Opened")} ${dateTime(ticket.created_at)}`}
+        actions={canReply && (
+          <button disabled={busy} onClick={() => setClosed.mutate(closed ? "reopen" : "close")}
+            className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg border text-xs font-semibold"
+            style={{ borderColor: C.border, color: closed ? C.textPrimary : C.greenText, background: C.card }}>
+            {closed ? <><RotateCcw size={13} />{t("Reopen ticket")}</> : <><CheckCircle2 size={13} />{t("Close ticket")}</>}
+          </button>
+        )} />
+
+      {ticket.subject && <p dir="auto" className="text-sm -mt-2" style={{ color: C.textSecondary }}>{ticket.subject}</p>}
+
+      {error && <div className="text-xs px-3 py-2 rounded-lg" style={{ background: C.redLight, color: C.red }}>{error}</div>}
+
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
+        <div className="lg:col-span-2 rounded-xl border p-5 space-y-4" style={{ background: C.card, borderColor: C.border }}>
+          <MessageThread messages={messages} ownSide="admin" />
+          {canReply ? (
+            <form className="border-t pt-4 space-y-2" style={{ borderColor: C.border }} onSubmit={e => { e.preventDefault(); send(); }}>
+              <textarea value={draft} onChange={e => setDraft(e.target.value)} rows={3} maxLength={2000}
+                placeholder={t("Write a reply to the customer…")} className={inputCls} style={inputStyle()}
+                onKeyDown={e => { if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) { e.preventDefault(); send(); } }} />
+              <div className="flex items-center justify-between">
+                <span className="text-[11px]" style={{ color: C.textMuted }}>
+                  {closed ? t("Replying reopens the ticket.") : t("Ctrl + Enter to send. The customer gets it in the app chat.")}
+                </span>
+                <button type="submit" disabled={busy || !draft.trim()}
+                  className="flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs font-semibold text-white"
+                  style={{ background: C.gold, opacity: busy || !draft.trim() ? 0.6 : 1 }}>
+                  <Send size={13} /> {t("Send reply")}
+                </button>
               </div>
-            ))}
-          </div>
-          <div className="p-4 border-t flex gap-2" style={{ borderColor: C.border, background: C.bg }}>
-            <input value={reply} onChange={e => setReply(e.target.value)}
-              placeholder={t("Type support reply…")}
-              className="flex-1 px-3 py-2 rounded-lg border text-sm outline-none" style={{ borderColor: C.border, background: C.card, color: C.textPrimary }}
-              onKeyDown={e => { if (e.key === "Enter" && reply.trim()) { showToast("Reply sent to customer."); setReply(""); } }} />
-            <PrimaryBtn onClick={() => { if (reply.trim()) { showToast("Reply sent to customer."); setReply(""); } }}><Send size={13} />{t("Send")}</PrimaryBtn>
-          </div>
+            </form>
+          ) : (
+            <div className="text-xs border-t pt-3" style={{ borderColor: C.border, color: C.textMuted }}>
+              {t("You can read this ticket but not reply to it.")}
+            </div>
+          )}
         </div>
+
         <div className="space-y-4">
-          <InfoCard title={t("Ticket Metadata")}>
-            <InfoRow label={t("Ticket ID")}    value={id} mono />
-            <InfoRow label={t("Customer")}     value={ticketData.user} />
-            <InfoRow label={t("Priority")}     value={<StatusBadge status={ticketData.priority} />} />
-            <InfoRow label={t("Status")}       value={<StatusBadge status={ticketData.status} />} />
-            <InfoRow label={t("Ticket Age")}   value={ticketData.age} />
-            <InfoRow label={t("Assigned Agent")} value="Agent Hana" />
+          <InfoCard title="Customer">
+            {ticket.customer ? (
+              <>
+                <InfoRow label="Name" value={
+                  <button className="hover:underline" onClick={() => navigate(`/customers/${ticket.customer!.id}`)}>{ticket.customer.name || "—"}</button>
+                } />
+                <InfoRow label="Phone" value={<span dir="ltr">{ticket.customer.phone ?? "—"}</span>} />
+                <InfoRow label="Email" value={ticket.customer.email ?? "—"} />
+                {customer && <InfoRow label="Bookings" value={num(customer.bookings_total)} />}
+                {customer && <InfoRow label="Support tickets" value={num(customer.support_tickets)} />}
+              </>
+            ) : <div className="text-xs" style={{ color: C.textMuted }}>{t("This customer account was deleted.")}</div>}
           </InfoCard>
-          <InfoCard title={t("Related Booking")}>
-            <InfoRow label={t("Booking ID")}   value="HSB-902" mono />
-            <InfoRow label={t("Service")}      value="AC Servicing" />
-            <InfoRow label={t("Provider")}     value="TechHome Cairo" />
-            <InfoRow label={t("Amount")}       value="EGP 480" mono />
+
+          <InfoCard title="Assignment">
+            {canReply ? (
+              <select value={ticket.agent?.id ?? ""} disabled={busy} aria-label={t("Assigned agent")}
+                onChange={e => assign.mutate(e.target.value ? Number(e.target.value) : null)}
+                className={inputCls} style={inputStyle()}>
+                <option value="">{t("Unassigned")}</option>
+                {agents.map(a => <option key={a.id} value={a.id}>{a.name}</option>)}
+                {ticket.agent && !agents.some(a => a.id === ticket.agent!.id) && <option value={ticket.agent.id}>{ticket.agent.name}</option>}
+              </select>
+            ) : <div className="text-sm" style={{ color: C.textPrimary }}>{ticket.agent?.name ?? t("Unassigned")}</div>}
+            <div className="text-[11px] mt-2" style={{ color: C.textMuted }}>{t("Replying to an unassigned ticket assigns it to you.")}</div>
           </InfoCard>
+
+          {customer && customer.recent_bookings.length > 0 && (
+            <InfoCard title="Recent bookings">
+              <div className="space-y-2">
+                {customer.recent_bookings.map(b => (
+                  <button key={`${b.vertical}-${b.id}`} onClick={() => navigate(`/bookings/${b.vertical}/${b.id}`)}
+                    className="w-full text-start p-2.5 rounded-lg border hover:bg-slate-50/60" style={{ borderColor: C.border }}>
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-xs font-mono" style={{ color: C.textPrimary }}>{b.reference}</span>
+                      {b.status && <StatusBadge status={b.status} />}
+                    </div>
+                    <div className="text-[11px] mt-1" style={{ color: C.textMuted }}>
+                      {verticalLabel(b.vertical)} · {b.provider_name ?? "—"} · {money(b.amount)} · {dateTime(b.created_at)}
+                    </div>
+                  </button>
+                ))}
+              </div>
+            </InfoCard>
+          )}
         </div>
       </div>
     </div>

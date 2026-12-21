@@ -3,7 +3,8 @@ import { api } from "./client";
 import type {
   AdminProfile, BookingDetail, BookingRow, BookingStats, FinanceReportPoint, FinanceSettings, FinanceSummary, LedgerBooking,
   MarketerWithdrawal, MarketerWithdrawalStatus, PaymentRow, PaymentSource, PayoutStats, PayoutStatus, ProviderPayout,
-  RefundRow, RefundStatus, StatusGroup, VerticalKey, CustomerDetail, CustomerSummary, LoginResult, OverviewSummary, Paginated,
+  RefundRow, RefundStatus, StatusGroup, VerticalKey, AppModule, Banner, ChatMessage, CustomerChat, Review, ReviewSource,
+  ReviewStats, SupportStats, SupportTicket, TicketDetail, TicketStatus, TranslationEntry, TranslationPage, CustomerDetail, CustomerSummary, LoginResult, OverviewSummary, Paginated,
   ProviderDetail, ProviderDocument, ProviderStats, ProviderStatus, ProviderSummary, TrendPoint, WalletTransaction,
 } from "./types";
 
@@ -125,4 +126,83 @@ export const financeApi = {
   settings: () => api<Data<FinanceSettings>>("/finance/settings").then(r => r.data),
   updateSettings: (body: Omit<FinanceSettings, "currency">) =>
     api<Data<FinanceSettings>>("/finance/settings", { method: "PUT", body }).then(r => r.data),
+};
+
+// ── Support ─────────────────────────────────────────────────────────────
+export interface TicketListParams {
+  status?: TicketStatus | "open";
+  assigned?: "me" | "unassigned" | "any";
+  search?: string;
+  page?: number;
+  per_page?: number;
+}
+
+export const supportApi = {
+  stats: () => api<Data<SupportStats>>("/support/stats").then(r => r.data),
+  tickets: (params: TicketListParams) => api<Paginated<SupportTicket>>("/support/tickets", { query: { ...params } }),
+  ticket: (id: number | string) => api<Data<TicketDetail>>(`/support/tickets/${id}`).then(r => r.data),
+  reply: (id: number, message: string) =>
+    api<Data<{ ticket: SupportTicket; message: ChatMessage }> & { meta: { delivery: { realtime: boolean; push: boolean } } }>(
+      `/support/tickets/${id}/messages`, { method: "POST", body: { message } }),
+  assign: (id: number, admin_id: number | null) =>
+    api<Data<SupportTicket>>(`/support/tickets/${id}/assign`, { method: "POST", body: { admin_id } }).then(r => r.data),
+  setClosed: (id: number, action: "close" | "reopen") =>
+    api<Data<SupportTicket>>(`/support/tickets/${id}/${action}`, { method: "POST" }).then(r => r.data),
+  chats: (params: { with?: "provider" | "driver" | "any"; search?: string; page?: number; per_page?: number }) =>
+    api<Paginated<CustomerChat>>("/support/chats", { query: { ...params } }),
+  chat: (id: number) => api<Data<{ chat: CustomerChat; messages: ChatMessage[] }>>(`/support/chats/${id}`).then(r => r.data),
+};
+
+// ── Content ─────────────────────────────────────────────────────────────
+export interface ReviewListParams {
+  source?: ReviewSource;
+  max_rating?: number;
+  min_rating?: number;
+  with_comment?: boolean;
+  search?: string;
+  page?: number;
+  per_page?: number;
+}
+
+export interface BannerInput {
+  image?: File | null;
+  available_until: string;
+  link_type: Banner["link_type"];
+  link: string;
+  module_id: number | null;
+  is_prom: boolean;
+}
+
+function bannerForm(input: BannerInput): FormData {
+  const form = new FormData();
+  if (input.image) form.append("image", input.image);
+  form.append("available_until", input.available_until);
+  form.append("link_type", input.link_type);
+  form.append("link", input.link);
+  if (input.module_id) form.append("module_id", String(input.module_id));
+  form.append("is_prom", input.is_prom ? "1" : "0");
+  return form;
+}
+
+export const contentApi = {
+  reviews: (params: ReviewListParams) =>
+    api<Paginated<Review>>("/content/reviews", { query: { ...params, with_comment: params.with_comment ? 1 : undefined } }),
+  reviewStats: () => api<Data<ReviewStats>>("/content/reviews/stats").then(r => r.data),
+  deleteReview: (source: ReviewSource, id: number, reason: string) =>
+    api<Data<{ deleted: boolean }>>(`/content/reviews/${source}/${id}`, { method: "DELETE", body: { reason } }),
+  setReviewVisibility: (id: number, action: "hide" | "show", reason?: string) =>
+    api<Data<Review>>(`/content/reviews/salons/${id}/${action}`, { method: "POST", body: reason ? { reason } : {} }).then(r => r.data),
+
+  banners: () => api<Data<Banner[]> & { meta: { modules: AppModule[] } }>("/content/banners"),
+  banner: (id: number | string) => api<Data<Banner> & { meta: { modules: AppModule[] } }>(`/content/banners/${id}`),
+  createBanner: (input: BannerInput) =>
+    api<Data<Banner>>("/content/banners", { method: "POST", body: bannerForm(input) }).then(r => r.data),
+  updateBanner: (id: number, input: BannerInput) =>
+    api<Data<Banner>>(`/content/banners/${id}`, { method: "POST", body: bannerForm(input) }).then(r => r.data),
+  deleteBanner: (id: number) => api<Data<{ deleted: boolean }>>(`/content/banners/${id}`, { method: "DELETE" }),
+
+  translations: (params: { search?: string; filter?: "all" | "missing" | "overridden"; group?: string; page?: number; per_page?: number }) =>
+    api<TranslationPage>("/content/translations", { query: { ...params } }),
+  updateTranslation: (body: { group: string; key: string; en: string; ar: string }) =>
+    api<Data<TranslationEntry>>("/content/translations", { method: "PUT", body }).then(r => r.data),
 };

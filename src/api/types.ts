@@ -20,7 +20,14 @@ export type Permission =
   | "dashboard.finance.view"
   | "dashboard.finance.refunds.manage"
   | "dashboard.finance.payouts.manage"
-  | "dashboard.finance.settings.manage";
+  | "dashboard.finance.settings.manage"
+  | "dashboard.support.view"
+  | "dashboard.support.reply"
+  | "dashboard.support.chats.view"
+  | "dashboard.content.view"
+  | "dashboard.content.reviews.manage"
+  | "dashboard.content.banners.manage"
+  | "dashboard.content.translations.manage";
 
 export interface AdminProfile {
   id: number;
@@ -331,4 +338,145 @@ export interface FinanceSettings {
   payout_frequency: "daily" | "weekly" | "monthly";
   payout_day: string | null;
   payout_processing_days: number;
+}
+
+// ── Support ─────────────────────────────────────────────────────────────
+export type TicketStatus = "new" | "awaiting_agent" | "awaiting_customer" | "closed";
+
+export interface SupportPerson {
+  id: number;
+  name: string;
+  phone: string | null;
+  email: string | null;
+  image_url: string | null;
+}
+
+export interface SupportTicket {
+  id: number;
+  reference: string;
+  status: TicketStatus;
+  subject: string | null;
+  customer: SupportPerson | null;
+  agent: { id: number; name: string } | null;
+  last_message: string | null;
+  last_sender: ChatMessage["sender_type"] | null;
+  last_message_at: string | null;
+  unread: number;
+  messages_count: number;
+  created_at: string | null;
+}
+
+export interface ChatMessage {
+  id: number;
+  sender_type: "user" | "admin" | "provider" | "driver";
+  sender_id: number;
+  sender_name: string | null;
+  message: string | null;
+  attachment_url: string | null;
+  is_read: boolean;
+  created_at: string | null;
+}
+
+export interface SupportStats {
+  counts: Record<TicketStatus | "open" | "mine", number>;
+  first_response_minutes_30d: number | null;
+  first_responses_30d: number;
+  tickets_opened_30d: number;
+  agents: { id: number; name: string; open_tickets: number; replies_30d: number; last_login_at: string | null }[];
+  chats: { provider: number; driver: number };
+}
+
+export interface TicketDetail {
+  ticket: SupportTicket;
+  messages: ChatMessage[];
+  customer: {
+    bookings_total: number;
+    recent_bookings: {
+      vertical: VerticalKey; id: number; reference: string; status: string | null;
+      amount: number | null; provider_name: string | null; created_at: string | null;
+    }[];
+    support_tickets: number;
+  } | null;
+  agents: { id: number; name: string }[];
+}
+
+export interface CustomerChat {
+  id: number;
+  customer: SupportPerson | null;
+  counterpart: { type: "provider" | "driver"; id: number; name: string | null; phone: string | null };
+  last_message: string | null;
+  last_message_at: string | null;
+  messages_count: number;
+  created_at: string | null;
+}
+
+// ── Content ─────────────────────────────────────────────────────────────
+export type ReviewSource = "services" | "food" | "property" | "salons";
+
+export interface Review {
+  source: ReviewSource;
+  id: number;
+  rating: number;
+  comment: string | null;
+  target_name: string | null;
+  customer: { id: number; name: string | null } | null;
+  provider: { id: number; name: string | null } | null;
+  booking: { vertical: VerticalKey; id: number } | null;
+  reply: string | null;
+  visible: boolean;
+  can_delete: boolean;
+  can_hide: boolean;
+  created_at: string | null;
+}
+
+export interface ReviewStats {
+  total: number;
+  average: number | null;
+  count_30d: number;
+  average_30d: number | null;
+  average_prev_30d: number | null;
+  low_30d: number;
+  low_total: number;
+  by_source: {
+    key: ReviewSource; count: number; average: number | null; average_30d: number | null;
+    count_30d: number; low_30d: number; distribution: Record<string, number>;
+  }[];
+}
+
+export type BannerLinkType = "module" | "service" | "provider" | "external";
+
+export interface Banner {
+  id: number;
+  image_url: string | null;
+  link_type: BannerLinkType;
+  link: string;
+  link_label: string | null;
+  module_id: number | null;
+  module_name: string | null;
+  placement: "home" | "promotions";
+  is_prom: boolean;
+  available_until: string | null;
+  status: "active" | "expired";
+  created_at: string | null;
+  updated_at: string | null;
+}
+
+export interface AppModule { id: number; name_en: string; name_ar: string; is_active: boolean }
+
+export interface TranslationEntry {
+  group: string;
+  key: string;
+  en: string | null;
+  ar: string | null;
+  defaults: { en: string | null; ar: string | null };
+  overridden: boolean;
+  missing: boolean;
+}
+
+export interface TranslationPage {
+  data: TranslationEntry[];
+  meta: Paginated<TranslationEntry>["meta"] & {
+    stats: { total: number; missing: number; overridden: number };
+    groups: string[];
+  };
 }

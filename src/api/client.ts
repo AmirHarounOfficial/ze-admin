@@ -55,11 +55,14 @@ function send(path: string, { method = "GET", query, body, anonymous }: RequestO
     Accept: "application/json",
     "Accept-Language": localStorage.getItem("zetime_lang") ?? "ar",
   };
-  if (body !== undefined) headers["Content-Type"] = "application/json";
+  // FormData (file uploads) sets its own multipart Content-Type with the boundary.
+  const isForm = body instanceof FormData;
+  if (body !== undefined && !isForm) headers["Content-Type"] = "application/json";
   const token = session.getToken();
   if (token && !anonymous) headers.Authorization = `Bearer ${token}`;
 
-  return fetch(url, { method, headers, body: body !== undefined ? JSON.stringify(body) : undefined })
+  const payload = body === undefined ? undefined : isForm ? body : JSON.stringify(body);
+  return fetch(url, { method, headers, body: payload })
     .catch(() => {
       throw new ApiError("Cannot reach the ZeTime server. Check your connection.", 0, "network_error");
     });

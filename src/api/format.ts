@@ -30,6 +30,25 @@ export function date(iso: string | null | undefined): string {
   return new Intl.DateTimeFormat(locale(), { dateStyle: "medium" }).format(new Date(iso));
 }
 
+/** "5 min ago", "3 h ago", "2 d ago" in the current language; a plain date after a month. */
+export function ago(iso: string | null | undefined): string {
+  if (!iso) return "—";
+  const minutes = Math.max(0, Math.round((Date.now() - new Date(iso).getTime()) / 60000));
+  if (minutes > 60 * 24 * 30) return date(iso);
+  const rtf = new Intl.RelativeTimeFormat(locale(), { numeric: "auto", style: "short" });
+  if (minutes < 60) return rtf.format(-minutes, "minute");
+  if (minutes < 60 * 24) return rtf.format(-Math.round(minutes / 60), "hour");
+  return rtf.format(-Math.round(minutes / (60 * 24)), "day");
+}
+
+/** "45 min", "3.2 h", "1.5 days" for a duration in minutes. */
+export function duration(minutes: number | null | undefined): string {
+  if (minutes === null || minutes === undefined) return "—";
+  if (minutes < 60) return `${Math.round(minutes)} ${t("min")}`;
+  if (minutes < 60 * 24) return `${(minutes / 60).toFixed(1)} ${t("hours")}`;
+  return `${(minutes / 60 / 24).toFixed(1)} ${t("days")}`;
+}
+
 export function localized(value: Localized | string | null | undefined): string {
   if (!value) return "—";
   return typeof value === "string" ? value : (_lang === "ar" ? value.ar : value.en) || value.en;
