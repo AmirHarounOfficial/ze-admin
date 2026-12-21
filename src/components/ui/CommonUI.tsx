@@ -74,6 +74,8 @@ export function StatusBadge({ status }: { status: string }) {
     arrived:            { bg: C.purpleLight, text: C.purple,    label: "Arrived" },
     blocked:            { bg: "#F1F5F9",     text: C.textSecondary, label: "Blocked" },
     unknown:            { bg: "#F1F5F9",     text: C.textSecondary, label: "Status missing" },
+    // Provider plan subscriptions (payment_status)
+    paid:               { bg: C.greenLight,  text: C.greenText, label: "Paid" },
   };
   const s = map[status] ?? { bg: "#F1F5F9", text: C.textSecondary, label: status };
   return (

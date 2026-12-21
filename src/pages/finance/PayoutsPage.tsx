@@ -1,5 +1,5 @@
 import React, { useState } from "react";
-import { useNavigate, useOutletContext } from "react-router";
+import { useNavigate, useOutletContext, useSearchParams } from "react-router";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { CheckCircle2, XCircle } from "lucide-react";
 import { C } from "@/theme";
@@ -18,7 +18,9 @@ import type { MarketerWithdrawalStatus, PayoutStatus } from "@/api/types";
 type Tab = "providers" | "marketers";
 
 export function PayoutsPage() {
-  const [tab, setTab] = useState<Tab>("providers");
+  // ?tab=marketers opens the marketer withdrawals queue (linked from the marketer pages).
+  const [params] = useSearchParams();
+  const [tab, setTab] = useState<Tab>(params.get("tab") === "marketers" ? "marketers" : "providers");
   const stats = useQuery({ queryKey: ["finance", "payout-stats"], queryFn: financeApi.payoutStats });
   const s = stats.data;
   const avg = s?.providers.avg_processing_hours;

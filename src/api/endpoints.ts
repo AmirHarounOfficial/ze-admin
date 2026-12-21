@@ -12,6 +12,7 @@ import type {
   ParcelStats, ParcelBooking, ParcelBookingDetail, ParcelStatus, PropertyStats, PropertySummary, PropertyDetail, PropertyBooking,
   PropertyBookingStatus, PropertyListingStatus, OccupancyPeriod, RoadsideCaptain, RoadsideCaptainDetail, RoadsideCaptainStats,
   DeliveryDriverStats, DeliveryDriverDetail,
+  AdminActivityPage, AffiliateProgram, MarketerDetail, MarketerStats, MarketerStatus, MarketerSubscriberRow, MarketerSummary, MarketerType,
 } from "./types";
 
 type Data<T> = { data: T };
@@ -26,6 +27,30 @@ export const authApi = {
   setupTwoFactor: () => api<Data<{ secret: string; otpauth_url: string }>>("/auth/two-factor/setup", { method: "POST" }).then(r => r.data),
   enableTwoFactor: (code: string) => api<Data<AdminProfile>>("/auth/two-factor/enable", { method: "POST", body: { code } }).then(r => r.data),
   disableTwoFactor: (code: string) => api<Data<AdminProfile>>("/auth/two-factor/disable", { method: "POST", body: { code } }).then(r => r.data),
+  updateProfile: (body: { name: string }) => api<Data<AdminProfile>>("/auth/me", { method: "PUT", body }).then(r => r.data),
+  /** Returns a fresh token for this session; every other session is signed out. */
+  changePassword: (body: { current_password: string; password: string; password_confirmation: string }) =>
+    api<Data<{ access_token: string; expires_in: number; admin: AdminProfile }>>("/auth/password", { method: "POST", body }).then(r => r.data),
+  activity: (params: { action?: string; page?: number; per_page?: number }) =>
+    api<AdminActivityPage>("/auth/activity", { query: { ...params } }),
+};
+
+export interface MarketerListParams {
+  status?: MarketerStatus;
+  type?: MarketerType;
+  search?: string;
+  sort?: "newest" | "oldest" | "subscribers" | "earned" | "available";
+  page?: number;
+  per_page?: number;
+}
+
+export const marketersApi = {
+  stats: () => api<Data<MarketerStats>>("/marketers/stats").then(r => r.data),
+  list: (params: MarketerListParams) => api<Paginated<MarketerSummary>>("/marketers", { query: { ...params } }),
+  get: (id: number | string) => api<Data<MarketerDetail>>(`/marketers/${id}`).then(r => r.data),
+  subscribers: (id: number | string, page = 1) =>
+    api<Paginated<MarketerSubscriberRow>>(`/marketers/${id}/subscribers`, { query: { page, per_page: 20 } }),
+  program: () => api<Data<AffiliateProgram>>("/marketers/program").then(r => r.data),
 };
 
 export type OverviewPeriod = "7d" | "30d" | "90d" | "365d";
@@ -125,7 +150,7 @@ export const financeApi = {
   payoutStats: () => api<Data<PayoutStats>>("/finance/payouts/stats").then(r => r.data),
   decidePayout: (id: number, decision: "complete" | "reject", body: { reason?: string; reference?: string }) =>
     api<Data<ProviderPayout>>(`/finance/payouts/${id}/${decision}`, { method: "POST", body }).then(r => r.data),
-  marketerWithdrawals: (params: { status?: MarketerWithdrawalStatus; search?: string; page?: number; per_page?: number }) =>
+  marketerWithdrawals: (params: { status?: MarketerWithdrawalStatus; marketer_id?: number; search?: string; page?: number; per_page?: number }) =>
     api<Paginated<MarketerWithdrawal>>("/finance/marketer-withdrawals", { query: { ...params } }),
   decideMarketerWithdrawal: (id: number, decision: "approve" | "reject", body: { reason?: string; reference?: string }) =>
     api<Data<MarketerWithdrawal>>(`/finance/marketer-withdrawals/${id}/${decision}`, { method: "POST", body }).then(r => r.data),

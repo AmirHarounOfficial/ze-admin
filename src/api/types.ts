@@ -38,6 +38,10 @@ export interface AdminProfile {
   is_super_admin: boolean;
   two_factor_enabled: boolean;
   last_login_at: string | null;
+  // Optional: profiles cached in localStorage before these fields existed lack them.
+  last_login_ip?: string | null;
+  password_changed_at?: string | null;
+  created_at?: string | null;
 }
 
 export type LoginResult =
@@ -974,4 +978,109 @@ export interface DeliveryDriverDetail {
   documents: { id: number; type: string; status: string; url: string | null; uploaded_at: string | null; expires_at: string | null; rejection_reason: string | null }[];
   emergencies: { id: number; type: string; status: string; created_at: string | null; resolved_at: string | null }[];
   created_at: string | null;
+}
+
+// ── Marketers / affiliate programme ─────────────────────────────────────
+export type MarketerStatus = "pending" | "active" | "inactive" | "rejected";
+export type MarketerType = "user" | "provider";
+
+/** The user or provider behind a marketer or an attributed subscriber. */
+export interface MarketerParty {
+  kind: MarketerType;
+  id: number;
+  name: string | null;
+  company_name: string | null;
+  email: string | null;
+  phone: string | null;
+  image_url: string | null;
+}
+
+export interface MarketerProfit {
+  earned: number;
+  pending: number;
+  available: number;
+  requested: number;
+  withdrawn: number;
+}
+
+export interface MarketerSummary {
+  id: number;
+  code: string;
+  type: MarketerType | null;
+  status: MarketerStatus;
+  instapay: string | null;
+  owner: MarketerParty | null;
+  subscribers: number;
+  last_referral_at: string | null;
+  profit: MarketerProfit;
+  created_at: string | null;
+}
+
+export interface MarketerTrendPoint { month: string; subscribers: number; profit: number }
+
+export interface MarketerDetail extends MarketerSummary {
+  documents: { instapay_image_url: string | null; file_url: string | null };
+  reject_reasons: { reason: string; created_at: string | null }[];
+  stored_total_profit: number | null;
+  withdrawals: Record<MarketerWithdrawalStatus, { count: number; amount: number }>;
+  trend: MarketerTrendPoint[];
+  currency: string;
+}
+
+export interface ProgramProfit extends MarketerProfit {
+  released: number;
+  requested_count: number;
+}
+
+export interface MarketerStats {
+  total: number;
+  by_status: Record<MarketerStatus, number>;
+  by_type: Record<MarketerType, number>;
+  subscribers: number;
+  subscribers_this_month: number;
+  profit: ProgramProfit;
+  currency: string;
+}
+
+export interface MarketerSubscriberRow {
+  id: number;
+  used_code: string | null;
+  profit: number;
+  /** pending = inside the 14-day hold, releasing = hold over (released by the nightly job), released = in available profit */
+  profit_state: "pending" | "releasing" | "released";
+  created_at: string | null;
+  subscriber: MarketerParty | null;
+  provider_id: number | null;
+  subscription: { plan: string | null; status: string; payment_status: string; end_date: string | null } | null;
+}
+
+export interface AffiliateProgram {
+  funnel: { applied: number; pending: number; approved: number; active: number; rejected: number; with_referrals: number };
+  profit: ProgramProfit;
+  trend: MarketerTrendPoint[];
+  top_marketers: MarketerSummary[];
+  coupons: {
+    id: number; code: string; discount_amount: number; active: boolean; module: Localized | null;
+    uses: number; users: number; last_used_at: string | null;
+  }[];
+  plans: { id: number; name: string; price: number; duration: string; subscriptions: number; active: number; paid: number; paid_monthly_fees: number }[];
+  subscription_payments: { paid: number; pending: number; failed: number };
+  currency: string;
+}
+
+// ── My account ──────────────────────────────────────────────────────────
+export interface AdminActivity {
+  id: number;
+  action: string;
+  subject_type: string | null;
+  subject_id: number | null;
+  payload: Record<string, unknown> | null;
+  ip: string | null;
+  created_at: string | null;
+}
+
+export interface AdminActivityPage extends Paginated<AdminActivity> {
+  meta: Paginated<AdminActivity>["meta"] & {
+    stats: { actions_total: number; actions_30d: number; logins_30d: number; distinct_ips_30d: number };
+  };
 }
