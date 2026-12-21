@@ -9,7 +9,9 @@ import { BackBtn, InfoCard, InfoRow, StatusBadge, ModuleTag, TableWrapper, Th, T
 import { ErrorBlock, LoadingBlock } from "@/components/ui/DataStates";
 import { bookingsApi } from "@/api/endpoints";
 import { codeLabel, dateTime, money, verticalLabel } from "@/api/format";
+import { useAuth } from "@/api/useAuth";
 import type { VerticalKey } from "@/api/types";
+import { ChangeStatusAction } from "./ChangeStatusAction";
 
 export function BookingDetailView({ vertical, id, backTo, children, aside }: {
   vertical: VerticalKey;
@@ -21,6 +23,7 @@ export function BookingDetailView({ vertical, id, backTo, children, aside }: {
   aside?: React.ReactNode;
 }) {
   const navigate = useNavigate();
+  const { can } = useAuth();
   const q = useQuery({ queryKey: ["booking", vertical, id], queryFn: () => bookingsApi.get(vertical, id) });
 
   if (q.isPending) return <LoadingBlock label="Loading booking…" />;
@@ -47,9 +50,12 @@ export function BookingDetailView({ vertical, id, backTo, children, aside }: {
             </div>
           </div>
         </div>
-        <div className="text-end">
-          <div className="text-xs" style={{ color: C.textMuted }}>{t("Booking value")}</div>
-          <div className="text-xl font-bold font-mono" style={{ color: C.textPrimary }}>{money(b.amount)}</div>
+        <div className="flex items-center gap-4">
+          {can("dashboard.bookings.status.manage") && <ChangeStatusAction vertical={vertical} id={id} customerId={b.customer?.id ?? null} />}
+          <div className="text-end">
+            <div className="text-xs" style={{ color: C.textMuted }}>{t("Booking value")}</div>
+            <div className="text-xl font-bold font-mono" style={{ color: C.textPrimary }}>{money(b.amount)}</div>
+          </div>
         </div>
       </div>
 

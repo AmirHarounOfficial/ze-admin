@@ -1,7 +1,7 @@
 // One function per admin API endpoint.
 import { api } from "./client";
 import type {
-  AdminProfile, BookingDetail, BookingRow, BookingStats, FinanceReportPoint, FinanceSettings, FinanceSummary, LedgerBooking,
+  AdminProfile, BookingDetail, BookingRow, BookingStats, BookingStatusChangeResult, BookingTransitions, FinanceReportPoint, FinanceSettings, FinanceSummary, LedgerBooking,
   MarketerWithdrawal, MarketerWithdrawalStatus, PaymentRow, PaymentSource, PayoutStats, PayoutStatus, ProviderPayout,
   RefundRow, RefundStatus, StatusGroup, VerticalKey, AppModule, Banner, ChatMessage, CustomerChat, Review, ReviewSource,
   ReviewStats, SupportStats, SupportTicket, TicketDetail, TicketStatus, TranslationEntry, TranslationPage, CustomerDetail, CustomerSummary, LoginResult, OverviewSummary, Paginated,
@@ -141,6 +141,11 @@ export const bookingsApi = {
   list: (params: BookingListParams) => api<Paginated<LedgerBooking>>("/bookings", { query: { ...params } }),
   stats: (period: BookingsPeriod) => api<Data<BookingStats>>("/bookings/stats", { query: { period } }).then(r => r.data),
   get: (vertical: VerticalKey, id: number | string) => api<Data<BookingDetail>>(`/bookings/${vertical}/${id}`).then(r => r.data),
+  transitions: (vertical: VerticalKey, id: number | string) =>
+    api<Data<BookingTransitions>>(`/bookings/${vertical}/${id}/transitions`).then(r => r.data),
+  /** expected_status: the status the admin saw ("" for a blank one); 409 if it changed meanwhile. */
+  changeStatus: (vertical: VerticalKey, id: number | string, body: { to: string; reason: string; expected_status: string }) =>
+    api<Data<BookingStatusChangeResult>>(`/bookings/${vertical}/${id}/status`, { method: "POST", body }).then(r => r.data),
   quality: (period: ServiceModulePeriod) => api<Data<ServiceQuality>>("/bookings/quality", { query: { period } }).then(r => r.data),
 };
 

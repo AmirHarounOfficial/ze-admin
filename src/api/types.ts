@@ -17,6 +17,7 @@ export type Permission =
   | "dashboard.providers.verify"
   | "dashboard.providers.manage"
   | "dashboard.bookings.view"
+  | "dashboard.bookings.status.manage"
   | "dashboard.finance.view"
   | "dashboard.finance.refunds.manage"
   | "dashboard.finance.payouts.manage"
@@ -248,6 +249,43 @@ export interface BookingDetail {
   refunds: { id: number; amount: number | null; status: string; reason: string | null; created_at: string | null }[];
   timeline: { status: string; at: string | null; by: string | null }[];
   evidence: { image_url: string | null; text: string | null } | null;
+}
+
+/** What cancelling gives back (GET /bookings/{vertical}/{id}/transitions, POST .../status). */
+export interface BookingStatusRefund {
+  credit: boolean;
+  amount: number | null;
+  currency: string;
+  code: "wallet_credit" | "no_payment" | "not_tracked" | "no_customer_account" | "currency_mismatch" | "nothing_to_refund";
+  basis: string | null;
+}
+
+export interface BookingStatusMove {
+  to: string;
+  label: Localized;
+  available: boolean;
+  blocked: { code: "too_early" | "dates_taken"; message: string; available_from: string | null; conflict?: { id: number; reference: string } } | null;
+  /** null for moves that never refund (complete, no-show…). */
+  refund: BookingStatusRefund | null;
+  notifies: { customer: boolean; provider: boolean; push: boolean };
+}
+
+export interface BookingTransitions {
+  vertical: VerticalKey;
+  id: number;
+  reference: string;
+  status: string;
+  terminal: boolean;
+  moves: BookingStatusMove[];
+}
+
+export interface BookingStatusChangeResult {
+  vertical: VerticalKey;
+  id: number;
+  from: string;
+  status: string;
+  refund: (BookingStatusRefund & { wallet_transaction_id: number | null }) | null;
+  notified: string[];
 }
 
 // ── Finance (phase 2) ───────────────────────────────────────────────────
