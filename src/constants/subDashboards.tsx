@@ -34,7 +34,6 @@ export interface SubDashboardConfig {
   bgColor: string;
   defaultPage: Page;
   defaultUrl: string;
-  badge?: number | string;
   groups: NavGroup[];
 }
 
@@ -56,7 +55,7 @@ export const SUB_DASHBOARDS: SubDashboardConfig[] = [
           { label: "Live Executive Board", icon: <LayoutDashboard size={15} />, page: "overview" },
           { label: "Operations Map",        icon: <Map size={15} />,             page: "map" },
           { label: "Live Map",              icon: <Navigation size={15} />,      page: "live-map" },
-          { label: "Incident War Room",     icon: <ShieldAlert size={15} />,     page: "incidents", badge: 3 },
+          { label: "Incident War Room",     icon: <ShieldAlert size={15} />,     page: "incidents" },
         ],
       },
     ],
@@ -71,7 +70,6 @@ export const SUB_DASHBOARDS: SubDashboardConfig[] = [
     bgColor: "rgba(219, 140, 0, 0.12)",
     defaultPage: "bookings-command",
     defaultUrl: "/bookings/command-center",
-    badge: 2,
     groups: [
       {
         group: "Operations Hub",
@@ -92,7 +90,7 @@ export const SUB_DASHBOARDS: SubDashboardConfig[] = [
         items: [
           { label: "Home Services",     icon: <Wrench size={15} />,          page: "home-services" },
           { label: "Car Services",      icon: <Car size={15} />,             page: "car-services" },
-          { label: "Roadside & Assist", icon: <Truck size={15} />,           page: "roadside", badge: 2 },
+          { label: "Roadside & Assist", icon: <Truck size={15} />,           page: "roadside" },
         ],
       },
       {
@@ -114,7 +112,6 @@ export const SUB_DASHBOARDS: SubDashboardConfig[] = [
     bgColor: "rgba(6, 133, 77, 0.12)",
     defaultPage: "providers-queue",
     defaultUrl: "/providers/queue",
-    badge: 3,
     groups: [
       {
         group: "Partners & Merchants",
@@ -123,7 +120,7 @@ export const SUB_DASHBOARDS: SubDashboardConfig[] = [
             label: "Providers Center",
             icon: <Building2 size={15} />,
             children: [
-              { label: "Verification Queue", icon: <ShieldCheck size={14} />, page: "providers-queue", badge: 3 },
+              { label: "Verification Queue", icon: <ShieldCheck size={14} />, page: "providers-queue" },
               { label: "Merchant Registry",  icon: <Building2 size={14} />,   page: "providers-registry" },
               { label: "Workforce Roster",   icon: <Users2 size={14} />,     page: "providers-workforce" },
               { label: "Compliance Scoreboard", icon: <ShieldCheck size={14} />, page: "providers-compliance" },
@@ -158,7 +155,6 @@ export const SUB_DASHBOARDS: SubDashboardConfig[] = [
     bgColor: "rgba(222, 130, 8, 0.12)",
     defaultPage: "reports",
     defaultUrl: "/financial/reports",
-    badge: 4,
     groups: [
       {
         group: "Financial Intelligence",
@@ -171,7 +167,7 @@ export const SUB_DASHBOARDS: SubDashboardConfig[] = [
       {
         group: "Disbursements & Rates",
         items: [
-          { label: "Payouts & Withdrawals", icon: <Wallet size={15} />,     page: "payouts", badge: 4 },
+          { label: "Payouts & Withdrawals", icon: <Wallet size={15} />,     page: "payouts" },
           { label: "Commission Settings",   icon: <Calculator size={15} />, page: "commissions" },
         ],
       },
@@ -194,7 +190,6 @@ export const SUB_DASHBOARDS: SubDashboardConfig[] = [
     bgColor: "rgba(124, 58, 237, 0.12)",
     defaultPage: "hrm-employees",
     defaultUrl: "/hrm/employees",
-    badge: 2,
     groups: [
       {
         group: "Organization",
@@ -206,7 +201,7 @@ export const SUB_DASHBOARDS: SubDashboardConfig[] = [
       {
         group: "Leaves & Payroll",
         items: [
-          { label: "Leave Requests", icon: <Calendar size={15} />, page: "hrm-leaves", badge: 2 },
+          { label: "Leave Requests", icon: <Calendar size={15} />, page: "hrm-leaves" },
           { label: "Payroll",        icon: <Banknote size={15} />, page: "hrm-payroll" },
         ],
       },
@@ -258,14 +253,13 @@ export const SUB_DASHBOARDS: SubDashboardConfig[] = [
     bgColor: "rgba(13, 148, 136, 0.12)",
     defaultPage: "support",
     defaultUrl: "/support/tickets",
-    badge: 7,
     groups: [
       {
         group: "Help Desk Command & Operations",
         items: [
           { label: "Desk Command Center", icon: <Ticket size={15} />,        page: "support-command" },
           { label: "Feedback & NPS",      icon: <Star size={15} />,          page: "support-feedback" },
-          { label: "Support Tickets",     icon: <Ticket size={15} />,        page: "support", badge: 7 },
+          { label: "Support Tickets",     icon: <Ticket size={15} />,        page: "support" },
           { label: "Unified Chat Logs",   icon: <MessageSquare size={15} />, page: "chat" },
         ],
       },

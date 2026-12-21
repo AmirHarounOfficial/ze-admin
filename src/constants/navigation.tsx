@@ -139,8 +139,6 @@ export function getPageFromPathname(pathname: string): Page {
   return URL_TO_PAGE[pathname] ?? "overview";
 }
 
-export const leaveRequestsBadge = 2;
-
 export const NAV_GROUPS: { group: string; items: NavItem[] }[] = [
   {
     group: "Overview Hub",
@@ -148,7 +146,7 @@ export const NAV_GROUPS: { group: string; items: NavItem[] }[] = [
       { label: "Live Executive Board", icon: <LayoutDashboard size={15} />, page: "overview" },
       { label: "Operations Map",        icon: <Map size={15} />,             page: "map" },
       { label: "Live Map",              icon: <Navigation size={15} />,      page: "live-map" },
-      { label: "Incident War Room",     icon: <ShieldAlert size={15} />,     page: "incidents", badge: 3 },
+      { label: "Incident War Room",     icon: <ShieldAlert size={15} />,     page: "incidents" },
     ],
   },
   {
@@ -158,7 +156,7 @@ export const NAV_GROUPS: { group: string; items: NavItem[] }[] = [
       {
         label: "Providers Center", icon: <Building2 size={15} />,
         children: [
-          { label: "Verification Queue", icon: <ShieldCheck size={14} />, page: "providers-queue",    badge: 3 },
+          { label: "Verification Queue", icon: <ShieldCheck size={14} />, page: "providers-queue" },
           { label: "Merchant Registry",  icon: <Building2 size={14} />,   page: "providers-registry" },
           { label: "Workforce Roster",   icon: <Users2 size={14} />,     page: "providers-workforce" },
           { label: "Compliance Scoreboard", icon: <ShieldCheck size={14} />, page: "providers-compliance" },
@@ -183,7 +181,7 @@ export const NAV_GROUPS: { group: string; items: NavItem[] }[] = [
       { label: "Restaurant Booking", icon: <UtensilsCrossed size={15} />, page: "restaurant" },
       { label: "Food Delivery",      icon: <Pizza size={15} />,           page: "food-delivery" },
       { label: "Parcel Delivery",    icon: <Package size={15} />,         page: "parcel-delivery" },
-      { label: "Roadside & Assist",  icon: <Truck size={15} />,           page: "roadside", badge: 2 },
+      { label: "Roadside & Assist",  icon: <Truck size={15} />,           page: "roadside" },
     ],
   },
   {
@@ -191,7 +189,7 @@ export const NAV_GROUPS: { group: string; items: NavItem[] }[] = [
     items: [
       { label: "Treasury Command Hub",   icon: <Wallet size={15} />,        page: "financial-treasury" },
       { label: "Transaction Ledger",    icon: <CreditCard size={15} />,    page: "transactions" },
-      { label: "Payouts & Withdrawals", icon: <Wallet size={15} />,        page: "payouts",      badge: 4 },
+      { label: "Payouts & Withdrawals", icon: <Wallet size={15} />,        page: "payouts" },
       { label: "Commission Settings",   icon: <Calculator size={15} />,    page: "commissions" },
       { label: "Affiliate Engine",      icon: <Megaphone size={15} />,     page: "financial-affiliates" },
       { label: "Promoters & Marketers", icon: <Megaphone size={15} />,     page: "marketers" },
@@ -203,7 +201,7 @@ export const NAV_GROUPS: { group: string; items: NavItem[] }[] = [
     items: [
       { label: "Desk Command Center", icon: <Ticket size={15} />,        page: "support-command" },
       { label: "Feedback & NPS",      icon: <Star size={15} />,          page: "support-feedback" },
-      { label: "Support Tickets",     icon: <Ticket size={15} />,        page: "support",       badge: 7 },
+      { label: "Support Tickets",     icon: <Ticket size={15} />,        page: "support" },
       { label: "Unified Chat Logs",   icon: <MessageSquare size={15} />, page: "chat" },
       { label: "Reviews & Ratings",   icon: <Star size={15} />,          page: "reviews" },
       { label: "Banners & Offers",    icon: <FileText size={15} />,      page: "banners" },
@@ -218,7 +216,7 @@ export const NAV_GROUPS: { group: string; items: NavItem[] }[] = [
         children: [
           { label: "Employees",        icon: <User size={14} />,         page: "hrm-employees"   },
           { label: "Departments",      icon: <Building2 size={14} />,    page: "hrm-departments" },
-          { label: "Leave Requests",   icon: <Calendar size={14} />,     page: "hrm-leaves",     badge: leaveRequestsBadge },
+          { label: "Leave Requests",   icon: <Calendar size={14} />,     page: "hrm-leaves" },
           { label: "Payroll",          icon: <Banknote size={14} />,     page: "hrm-payroll"     },
           { label: "Performance & OKRs", icon: <Award size={14} />,      page: "hrm-performance" },
           { label: "Attendance & Shifts", icon: <Clock size={14} />,     page: "hrm-attendance" },

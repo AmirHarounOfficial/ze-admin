@@ -14,6 +14,7 @@ import {
   SearchScreenResult
 } from "@/constants/subDashboards";
 import { getPageFromPathname, PAGE_TITLES } from "@/constants/navigation";
+import { useNavBadges, sumBadges } from "@/api/useNavBadges";
 
 export function DashboardSelector() {
   const navigate = useNavigate();
@@ -27,6 +28,10 @@ export function DashboardSelector() {
 
   // Active sub-dashboard derived directly from path
   const activeSubDashboard = getSubDashboardForPath(pathname);
+
+  // Live counts (pending tickets, verifications, payouts) summed per sub-dashboard
+  const badges = useNavBadges();
+  const activeBadge = sumBadges(activeSubDashboard.groups, badges);
 
   // Search results
   const { dashboards: filteredDashboards, screens: filteredScreens } =
@@ -129,12 +134,12 @@ export function DashboardSelector() {
             <span className="text-xs font-bold leading-none" style={{ color: C.textPrimary }}>
               {t(activeSubDashboard.title)}
             </span>
-            {activeSubDashboard.badge && (
+            {activeBadge > 0 && (
               <span
                 className="text-[9px] font-bold px-1.5 py-0.2 rounded-full"
                 style={{ background: C.gold, color: "#fff" }}
               >
-                {activeSubDashboard.badge}
+                {activeBadge}
               </span>
             )}
           </div>
@@ -216,6 +221,7 @@ export function DashboardSelector() {
                   {filteredDashboards.map((dash, idx) => {
                     const isCurrent = activeSubDashboard.id === dash.id;
                     const isFocused = selectedIndex === idx;
+                    const dashBadge = sumBadges(dash.groups, badges);
 
                     return (
                       <button
@@ -254,12 +260,12 @@ export function DashboardSelector() {
                             <span className="text-[9px] px-1.5 py-0.5 rounded font-semibold" style={{ background: C.bg, color: C.textMuted, border: `1px solid ${C.border}` }}>
                               {dash.groups.reduce((acc, g) => acc + g.items.length, 0)} screens
                             </span>
-                            {dash.badge && (
+                            {dashBadge > 0 && (
                               <span
                                 className="text-[9px] px-1.5 py-0.2 rounded-full font-bold"
                                 style={{ background: C.gold, color: "#fff" }}
                               >
-                                {dash.badge}
+                                {dashBadge}
                               </span>
                             )}
                           </div>
