@@ -886,6 +886,12 @@ export const AR: Record<string, string> = {
   "Mark all read": "تعليم الكل كمقروء",
   "No notifications": "لا توجد إشعارات",
   "View all notifications →": "عرض جميع الإشعارات ←",
+  "Providers awaiting verification": "مزودون بانتظار التحقق",
+  "Applications waiting for review in the verification queue": "طلبات بانتظار المراجعة في قائمة التحقق",
+  "Payout requests pending": "طلبات صرف معلقة",
+  "Provider payouts and marketer withdrawals waiting for approval": "مدفوعات المزودين وسحوبات المسوقين بانتظار الموافقة",
+  "Tickets waiting on support": "تذاكر بانتظار الدعم",
+  "New tickets and tickets awaiting an agent reply": "تذاكر جديدة وتذاكر بانتظار رد موظف الدعم",
 
   // Operations, Maps & Heatmaps
   "Hotspot Heatmap": "خريطة الكثافة الحرارية",
