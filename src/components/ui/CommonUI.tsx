@@ -35,6 +35,31 @@ export function StatusBadge({ status }: { status: string }) {
     high:         { bg: C.redLight,    text: C.red,       label: "High" },
     medium:       { bg: C.orangeLight, text: C.orange,    label: "Medium" },
     low:          { bg: "#F0F4FF",     text: "#4F46E5",   label: "Low" },
+    // Booking statuses as stored by the backend
+    accepted:         { bg: C.blueLight,   text: C.blueMid,   label: "Accepted" },
+    confirmed:        { bg: C.blueLight,   text: C.blueMid,   label: "Confirmed" },
+    in_progress:      { bg: C.blueLight,   text: C.blueMid,   label: "In Progress" },
+    on_going:         { bg: C.blueLight,   text: C.blueMid,   label: "In Progress" },
+    checked_in:       { bg: C.blueLight,   text: C.blueMid,   label: "Checked In" },
+    seated:           { bg: C.blueLight,   text: C.blueMid,   label: "Seated" },
+    delivering:       { bg: C.purpleLight, text: C.purple,    label: "Delivering" },
+    picked_up:        { bg: C.purpleLight, text: C.purple,    label: "Picked Up" },
+    broadcasting:     { bg: C.orangeLight, text: C.orange,    label: "Broadcasting" },
+    pending_approval: { bg: C.orangeLight, text: C.orange,    label: "Pending Approval" },
+    new:              { bg: C.orangeLight, text: C.orange,    label: "New" },
+    ready:            { bg: C.orangeLight, text: C.orange,    label: "Ready" },
+    delivered:        { bg: C.greenLight,  text: C.greenText, label: "Delivered" },
+    canceled:         { bg: C.redLight,    text: C.red,       label: "Cancelled" },
+    no_show:          { bg: C.redLight,    text: C.red,       label: "No Show" },
+    not_attend:       { bg: C.redLight,    text: C.red,       label: "No Show" },
+    expired:          { bg: C.redLight,    text: C.red,       label: "Expired" },
+    credit:           { bg: C.greenLight,  text: C.greenText, label: "Credit" },
+    debit:            { bg: C.redLight,    text: C.red,       label: "Debit" },
+    // Support ticket statuses (derived by the admin API)
+    awaiting_agent:    { bg: C.redLight,    text: C.red,       label: "Awaiting agent" },
+    awaiting_customer: { bg: C.blueLight,   text: C.blueMid,   label: "Awaiting customer" },
+    closed:            { bg: "#F1F5F9",     text: C.textSecondary, label: "Closed" },
+    hidden:            { bg: "#F1F5F9",     text: C.textSecondary, label: "Hidden" },
   };
   const s = map[status] ?? { bg: "#F1F5F9", text: C.textSecondary, label: status };
   return (
@@ -45,9 +70,9 @@ export function StatusBadge({ status }: { status: string }) {
   );
 }
 
-export function KPICard({ title, value, sub, trend, trendUp, icon, accent }: {
-  title: string; value: string; sub: string; trend: string;
-  trendUp: boolean; icon: React.ReactNode; accent: string;
+export function KPICard({ title, value, sub, trend, trendUp, icon, accent, trendLabel = "vs last month" }: {
+  title: string; value: string; sub: string; trend?: string | null;
+  trendUp?: boolean; icon: React.ReactNode; accent: string; trendLabel?: string;
 }) {
   return (
     <div className="rounded-xl border p-5 flex flex-col gap-3" style={{ background: C.card, borderColor: C.border }}>
@@ -61,11 +86,13 @@ export function KPICard({ title, value, sub, trend, trendUp, icon, accent }: {
         <div className="text-2xl font-bold tracking-tight" style={{ color: C.textPrimary }}>{value}</div>
         <div className="text-xs mt-0.5" style={{ color: C.textMuted }}>{t(sub)}</div>
       </div>
-      <div className="flex items-center gap-1 text-xs font-medium">
-        {trendUp ? <TrendingUp size={12} color={C.green} /> : <TrendingDown size={12} color={C.red} />}
-        <span style={{ color: trendUp ? C.green : C.red }}>{trend}</span>
-        <span style={{ color: C.textMuted }}>{t("vs last month")}</span>
-      </div>
+      {trend && (
+        <div className="flex items-center gap-1 text-xs font-medium">
+          {trendUp ? <TrendingUp size={12} color={C.green} /> : <TrendingDown size={12} color={C.red} />}
+          <span style={{ color: trendUp ? C.green : C.red }}>{trend}</span>
+          <span style={{ color: C.textMuted }}>{t(trendLabel)}</span>
+        </div>
+      )}
     </div>
   );
 }
@@ -146,7 +173,7 @@ export function IconBtn({ icon, label, onClick }: { icon: React.ReactNode; label
 }
 
 export function PrimaryBtn({ children, onClick, small, danger }: {
-  children: React.ReactNode; onClick?: () => void; small?: boolean; danger?: boolean;
+  children: React.ReactNode; onClick?: (e: React.MouseEvent<HTMLButtonElement>) => void; small?: boolean; danger?: boolean;
 }) {
   return (
     <button onClick={onClick}
@@ -157,7 +184,7 @@ export function PrimaryBtn({ children, onClick, small, danger }: {
   );
 }
 
-export function OutlineBtn({ children, onClick, small }: { children: React.ReactNode; onClick?: () => void; small?: boolean }) {
+export function OutlineBtn({ children, onClick, small }: { children: React.ReactNode; onClick?: (e: React.MouseEvent<HTMLButtonElement>) => void; small?: boolean }) {
   return (
     <button onClick={onClick}
       className={`inline-flex items-center gap-1.5 rounded-lg font-medium border transition-colors hover:bg-gray-50 ${small ? "px-3 py-1.5 text-xs" : "px-4 py-2 text-sm"}`}

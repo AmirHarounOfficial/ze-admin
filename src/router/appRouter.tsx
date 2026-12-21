@@ -1,6 +1,7 @@
 import React from "react";
 import { createBrowserRouter, Navigate } from "react-router";
 import { RootLayout } from "@/components/layout/RootLayout";
+import { session } from "@/api/session";
 
 // Auth
 import { PreloaderScreen } from "@/pages/auth/PreloaderScreen";
@@ -63,6 +64,7 @@ import { ParcelTrackPage } from "@/pages/parcel-delivery/ParcelTrackPage";
 
 // Bookings Hub
 import { BookingsCommandCenterPage } from "@/pages/bookings/BookingsCommandCenterPage";
+import { BookingDetailPage } from "@/pages/bookings/BookingDetailPage";
 import { ServiceQualityPage } from "@/pages/bookings/ServiceQualityPage";
 
 // Finance
@@ -118,16 +120,14 @@ import { MyProfilePage } from "@/pages/account/MyProfilePage";
 import { AccountSecurityPage } from "@/pages/account/AccountSecurityPage";
 
 function ProtectedLayout() {
-  const isAuth = typeof window !== "undefined" && localStorage.getItem("zetime_auth") === "true";
-  if (!isAuth) {
+  if (!session.isAuthenticated()) {
     return <Navigate to="/login" replace />;
   }
   return <RootLayout />;
 }
 
 function PublicAuthRoute({ children }: { children: React.ReactNode }) {
-  const isAuth = typeof window !== "undefined" && localStorage.getItem("zetime_auth") === "true";
-  if (isAuth) {
+  if (session.isAuthenticated()) {
     return <Navigate to="/overview" replace />;
   }
   return <>{children}</>;
@@ -154,6 +154,7 @@ export const router = createBrowserRouter([
       // Bookings Hub
       { path: "bookings/command-center", element: <BookingsCommandCenterPage /> },
       { path: "bookings/quality", element: <ServiceQualityPage /> },
+      { path: "bookings/:vertical/:id", element: <BookingDetailPage /> },
 
       // Customers
       { path: "customers", element: <CustomersPage /> },
