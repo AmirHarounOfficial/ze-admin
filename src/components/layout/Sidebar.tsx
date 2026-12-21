@@ -4,6 +4,7 @@ import { ChevronDown, ChevronRight, Search, Layers, ArrowLeftRight } from "lucid
 import { C } from "@/theme";
 import { t } from "@/i18n";
 import { useAuth } from "@/api/useAuth";
+import { useNavBadges } from "@/api/useNavBadges";
 import { ImageWithFallback } from "@/app/components/figma/ImageWithFallback";
 import zeTimeLogo from "@/imports/ZETIME_Logo_Symbol.png";
 import { Page, NavItem } from "@/types";
@@ -13,6 +14,7 @@ import { getSubDashboardForPath } from "@/constants/subDashboards";
 export function Sidebar({ collapsed }: { collapsed: boolean }) {
   const navigate = useNavigate();
   const { admin } = useAuth();
+  const badges = useNavBadges();
   const { pathname } = useLocation();
   const activePage: Page = getPageFromPathname(pathname);
   const activeSubDashboard = getSubDashboardForPath(pathname);
@@ -62,6 +64,7 @@ export function Sidebar({ collapsed }: { collapsed: boolean }) {
     const isActive = item.page === activePage;
     const hasChildren = !!item.children?.length;
     const isOpen = expanded[item.label] ?? true;
+    const badge = item.page ? badges[item.page] : undefined;
 
     return (
       <div key={item.label}>
@@ -92,12 +95,12 @@ export function Sidebar({ collapsed }: { collapsed: boolean }) {
           {!collapsed && (
             <>
               <span className="flex-1 text-xs font-medium truncate">{t(item.label)}</span>
-              {item.badge !== undefined && (
+              {badge !== undefined && (
                 <span
                   className="text-xs px-1.5 rounded-full font-semibold"
                   style={{ background: C.gold, color: "#fff", fontSize: 10, lineHeight: "18px" }}
                 >
-                  {item.badge}
+                  {badge}
                 </span>
               )}
               {hasChildren && (
