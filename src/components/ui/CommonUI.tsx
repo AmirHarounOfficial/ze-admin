@@ -60,6 +60,20 @@ export function StatusBadge({ status }: { status: string }) {
     awaiting_customer: { bg: C.blueLight,   text: C.blueMid,   label: "Awaiting customer" },
     closed:            { bg: "#F1F5F9",     text: C.textSecondary, label: "Closed" },
     hidden:            { bg: "#F1F5F9",     text: C.textSecondary, label: "Hidden" },
+    inactive:          { bg: "#F1F5F9",     text: C.textSecondary, label: "Inactive" },
+    // Restaurants, food delivery tracking and reservation timelines
+    maintenance:       { bg: C.redLight,    text: C.red,       label: "Maintenance" },
+    placed:            { bg: C.blueLight,   text: C.blueMid,   label: "Placed" },
+    booked:            { bg: C.blueLight,   text: C.blueMid,   label: "Booked" },
+    en_route:          { bg: C.purpleLight, text: C.purple,    label: "En route" },
+    nearby:            { bg: C.purpleLight, text: C.purple,    label: "Nearby" },
+    // Parcel delivery, property calendar
+    offer_accepted:     { bg: C.blueLight,   text: C.blueMid,   label: "Offer accepted" },
+    arrived_at_pickup:  { bg: C.purpleLight, text: C.purple,    label: "At pickup" },
+    arrived_at_dropoff: { bg: C.purpleLight, text: C.purple,    label: "At drop-off" },
+    arrived:            { bg: C.purpleLight, text: C.purple,    label: "Arrived" },
+    blocked:            { bg: "#F1F5F9",     text: C.textSecondary, label: "Blocked" },
+    unknown:            { bg: "#F1F5F9",     text: C.textSecondary, label: "Status missing" },
   };
   const s = map[status] ?? { bg: "#F1F5F9", text: C.textSecondary, label: status };
   return (

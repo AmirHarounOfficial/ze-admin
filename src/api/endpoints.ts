@@ -6,6 +6,12 @@ import type {
   RefundRow, RefundStatus, StatusGroup, VerticalKey, AppModule, Banner, ChatMessage, CustomerChat, Review, ReviewSource,
   ReviewStats, SupportStats, SupportTicket, TicketDetail, TicketStatus, TranslationEntry, TranslationPage, CustomerDetail, CustomerSummary, LoginResult, OverviewSummary, Paginated,
   ProviderDetail, ProviderDocument, ProviderStats, ProviderStatus, ProviderSummary, TrendPoint, WalletTransaction,
+  HandymanDetail, HandymanStats, HandymanSummary, ServiceBooking, ServiceModuleKey, ServiceModulePeriod, ServiceModuleStats,
+  FoodDeliveryStats, FoodDriver, FoodDriverStatus, FoodOrder, FoodOrderStatus, FoodOrderTracking, Reservation, ReservationStatus,
+  RestaurantDetail, RestaurantStats, RestaurantStatus, RestaurantSummary,
+  ParcelStats, ParcelBooking, ParcelBookingDetail, ParcelStatus, PropertyStats, PropertySummary, PropertyDetail, PropertyBooking,
+  PropertyBookingStatus, PropertyListingStatus, OccupancyPeriod, RoadsideCaptain, RoadsideCaptainDetail, RoadsideCaptainStats,
+  DeliveryDriverStats, DeliveryDriverDetail,
 } from "./types";
 
 type Data<T> = { data: T };
@@ -205,4 +211,138 @@ export const contentApi = {
     api<TranslationPage>("/content/translations", { query: { ...params } }),
   updateTranslation: (body: { group: string; key: string; en: string; ar: string }) =>
     api<Data<TranslationEntry>>("/content/translations", { method: "PUT", body }).then(r => r.data),
+};
+
+// ── Service modules & handymen ──────────────────────────────────────────
+export interface ServiceBookingListParams {
+  status_group?: StatusGroup;
+  status?: string;
+  provider_id?: number;
+  search?: string;
+  from?: string;
+  to?: string;
+  sort?: "newest" | "oldest";
+  page?: number;
+  per_page?: number;
+}
+
+export const serviceModulesApi = {
+  stats: (module: ServiceModuleKey, period: ServiceModulePeriod) =>
+    api<Data<ServiceModuleStats>>(`/service-modules/${module}/stats`, { query: { period } }).then(r => r.data),
+  bookings: (module: ServiceModuleKey, params: ServiceBookingListParams) =>
+    api<Paginated<ServiceBooking>>(`/service-modules/${module}/bookings`, { query: { ...params } }),
+};
+
+export interface HandymanListParams {
+  status?: ProviderStatus;
+  company_id?: number;
+  search?: string;
+  sort?: "newest" | "oldest" | "name";
+  page?: number;
+  per_page?: number;
+}
+
+export const handymenApi = {
+  list: (params: HandymanListParams) => api<Paginated<HandymanSummary>>("/handymen", { query: { ...params } }),
+  stats: () => api<Data<HandymanStats>>("/handymen/stats").then(r => r.data),
+  get: (id: number | string) => api<Data<HandymanDetail>>(`/handymen/${id}`).then(r => r.data),
+  jobs: (id: number | string, params: Pick<ServiceBookingListParams, "status_group" | "search" | "page" | "per_page">) =>
+    api<Paginated<ServiceBooking>>(`/handymen/${id}/jobs`, { query: { ...params } }),
+};
+
+// ── Food delivery & restaurants ─────────────────────────────────────────
+export interface FoodOrderListParams {
+  status?: FoodOrderStatus;
+  status_group?: StatusGroup;
+  restaurant_id?: number;
+  driver_id?: number;
+  type?: "delivery" | "pickup";
+  payment_method?: "card" | "cash";
+  search?: string;
+  from?: string;
+  to?: string;
+  sort?: "newest" | "oldest";
+  page?: number;
+  per_page?: number;
+}
+
+export const foodDeliveryApi = {
+  stats: (period: ServiceModulePeriod) =>
+    api<Data<FoodDeliveryStats>>("/food-delivery/stats", { query: { period } }).then(r => r.data),
+  orders: (params: FoodOrderListParams) => api<Paginated<FoodOrder>>("/food-delivery/orders", { query: { ...params } }),
+  tracking: (id: number | string) => api<Data<FoodOrderTracking>>(`/food-delivery/orders/${id}`).then(r => r.data),
+  drivers: (params: { status?: FoodDriverStatus; restaurant_id?: number; search?: string; page?: number; per_page?: number }) =>
+    api<Paginated<FoodDriver>>("/food-delivery/drivers", { query: { ...params } }),
+  driverStats: () => api<Data<DeliveryDriverStats>>("/food-delivery/drivers/stats").then(r => r.data),
+  driver: (id: number | string) => api<Data<DeliveryDriverDetail>>(`/food-delivery/drivers/${id}`).then(r => r.data),
+};
+
+export interface ReservationListParams {
+  restaurant_id?: number;
+  status?: ReservationStatus;
+  status_group?: StatusGroup;
+  when?: "upcoming" | "past";
+  search?: string;
+  date_from?: string;
+  date_to?: string;
+  page?: number;
+  per_page?: number;
+}
+
+export const restaurantsApi = {
+  stats: () => api<Data<RestaurantStats>>("/restaurants/stats").then(r => r.data),
+  list: (params: { status?: RestaurantStatus; search?: string; sort?: "newest" | "oldest" | "name" | "reservations" | "orders"; page?: number; per_page?: number }) =>
+    api<Paginated<RestaurantSummary>>("/restaurants", { query: { ...params } }),
+  get: (id: number | string) => api<Data<RestaurantDetail>>(`/restaurants/${id}`).then(r => r.data),
+  reservations: (params: ReservationListParams) => api<Paginated<Reservation>>("/restaurants/reservations", { query: { ...params } }),
+};
+
+// ── Parcel delivery, property rentals & roadside ────────────────────────
+export interface ParcelBookingListParams {
+  status?: ParcelStatus;
+  status_group?: StatusGroup;
+  delivery_type?: "instant" | "scheduled";
+  category_id?: number;
+  vehicle_type_id?: number;
+  payment_method?: string;
+  search?: string;
+  from?: string;
+  to?: string;
+  sort?: "newest" | "oldest";
+  page?: number;
+  per_page?: number;
+}
+
+export const parcelApi = {
+  stats: (period: ServiceModulePeriod) => api<Data<ParcelStats>>("/parcel-delivery/stats", { query: { period } }).then(r => r.data),
+  bookings: (params: ParcelBookingListParams) => api<Paginated<ParcelBooking>>("/parcel-delivery/bookings", { query: { ...params } }),
+  get: (id: number | string) => api<Data<ParcelBookingDetail>>(`/parcel-delivery/bookings/${id}`).then(r => r.data),
+};
+
+export interface PropertyBookingListParams {
+  property_id?: number;
+  status?: PropertyBookingStatus;
+  status_group?: StatusGroup;
+  when?: "upcoming" | "in_house" | "past";
+  search?: string;
+  from?: string;
+  to?: string;
+  sort?: "newest" | "oldest" | "check_in";
+  page?: number;
+  per_page?: number;
+}
+
+export const propertiesApi = {
+  stats: (period: ServiceModulePeriod) => api<Data<PropertyStats>>("/properties/stats", { query: { period } }).then(r => r.data),
+  list: (params: { status?: PropertyListingStatus; type_id?: number; city?: string; search?: string; sort?: "newest" | "oldest" | "price" | "bookings"; period?: OccupancyPeriod; page?: number; per_page?: number }) =>
+    api<Paginated<PropertySummary>>("/properties", { query: { ...params } }),
+  get: (id: number | string, period: OccupancyPeriod) => api<Data<PropertyDetail>>(`/properties/${id}`, { query: { period } }).then(r => r.data),
+  bookings: (params: PropertyBookingListParams) => api<Paginated<PropertyBooking>>("/properties/bookings", { query: { ...params } }),
+};
+
+export const roadsideApi = {
+  captainStats: () => api<Data<RoadsideCaptainStats>>("/roadside/captains/stats").then(r => r.data),
+  captains: (params: { online?: 0 | 1; search?: string; page?: number; per_page?: number }) =>
+    api<Paginated<RoadsideCaptain>>("/roadside/captains", { query: { ...params } }),
+  captain: (id: number | string) => api<Data<RoadsideCaptainDetail>>(`/roadside/captains/${id}`).then(r => r.data),
 };

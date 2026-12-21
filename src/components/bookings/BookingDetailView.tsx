@@ -11,7 +11,15 @@ import { bookingsApi } from "@/api/endpoints";
 import { codeLabel, dateTime, money, verticalLabel } from "@/api/format";
 import type { VerticalKey } from "@/api/types";
 
-export function BookingDetailView({ vertical, id, backTo }: { vertical: VerticalKey; id: string; backTo: string }) {
+export function BookingDetailView({ vertical, id, backTo, children, aside }: {
+  vertical: VerticalKey;
+  id: string;
+  backTo: string;
+  /** Extra cards under the main column (e.g. delivery tracking). */
+  children?: React.ReactNode;
+  /** Extra cards at the top of the side column. */
+  aside?: React.ReactNode;
+}) {
   const navigate = useNavigate();
   const q = useQuery({ queryKey: ["booking", vertical, id], queryFn: () => bookingsApi.get(vertical, id) });
 
@@ -102,9 +110,12 @@ export function BookingDetailView({ vertical, id, backTo }: { vertical: Vertical
               {d.evidence.text && <p className="text-sm mt-2" style={{ color: C.textSecondary }}>{d.evidence.text}</p>}
             </InfoCard>
           )}
+
+          {children}
         </div>
 
         <div className="space-y-4">
+          {aside}
           <InfoCard title={t("Customer")}>
             {b.customer ? (
               <>

@@ -102,3 +102,11 @@ export function codeLabel(code: string | null | undefined): string {
   const label = CODE_LABELS[key] ?? key.replace(/_/g, " ").replace(/^\w/, c => c.toUpperCase());
   return t(label);
 }
+
+/** "Restaurant · Branch" for a translatable restaurant name. */
+export function restaurantLabel(r: { id: number; name: Localized | string | null; branch?: Localized | string | null } | null | undefined): string {
+  if (!r) return "—";
+  const name = localized(r.name);
+  const base = name === "—" ? `#${r.id}` : name;
+  return r.branch ? `${base} · ${localized(r.branch)}` : base;
+}

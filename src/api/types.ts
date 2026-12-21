@@ -480,3 +480,498 @@ export interface TranslationPage {
     groups: string[];
   };
 }
+
+// ── Service modules & handymen (phase 4) ────────────────────────────────
+export type ServiceModuleKey = "home" | "car" | "roadside";
+export type ServiceModulePeriod = "7d" | "30d" | "90d" | "365d" | "all";
+
+/** Counts shared by the module "top" lists. */
+export interface ModuleRanked { bookings: number; completed: number; cancelled: number; gmv: number }
+
+export interface ServiceModuleStats {
+  module: { id: number; key: ServiceModuleKey; name: Localized | null; is_active: boolean };
+  period: { key: ServiceModulePeriod; from: string | null; to: string };
+  currency: string;
+  totals: {
+    bookings: Metric;
+    gmv: Metric;
+    active: number;
+    completed: number;
+    cancelled: number;
+    completion_rate: number | null;
+    cancellation_rate: number | null;
+    open_now: number;
+    active_providers: number;
+    rating: { average: number | null; count: number };
+  };
+  catalogue: { services_total: number; services_active: number; providers_listing: number; categories: number };
+  pipeline: { status: string; group: StatusGroup; count: number }[];
+  top_categories: (ModuleRanked & { id: number; name: Localized | null })[];
+  top_services: (ModuleRanked & { id: number; title: Localized | string | null; rating: number | null; ratings_count: number })[];
+  top_providers: (ModuleRanked & { id: number; name: string | null; role: string })[];
+  vehicles: { bookings_with_car: number; cars_serviced: number; top_brands: { brand: string; bookings: number }[] } | null;
+}
+
+/** A services-vertical booking with its service, category, handyman and car. */
+export interface ServiceBooking extends LedgerBooking {
+  service: { id: number; title: Localized | string | null } | null;
+  category: { id: number; name: Localized | null } | null;
+  handyman: { id: number; name: string | null } | null;
+  car: { id: number; label: string | null; plate: string | null } | null;
+}
+
+export interface HandymanJobs { total: number; open: number; completed: number; cancelled: number; completion_rate: number | null }
+export interface HandymanArea { id: number; city: string; state: string | null; is_active: boolean; source: "assigned" | "own" }
+
+export interface HandymanSummary {
+  id: number;
+  name: string;
+  phone: string | null;
+  image_url: string | null;
+  status: ProviderStatus;
+  enabled_by_company: boolean;
+  company: { id: number; name: string } | null;
+  designation: Localized | null;
+  created_at: string | null;
+  skills: string[];
+  areas: HandymanArea[];
+  jobs: HandymanJobs;
+  rating: { average: number | null; count: number };
+}
+
+export interface HandymanDetail extends HandymanSummary {
+  email: string | null;
+  years_of_experience: number | null;
+  bio: string | null;
+  city: string | null;
+  available_today: boolean;
+  available_tomorrow: boolean;
+  schedule: { day: string; from: string; to: string }[];
+  completed_value: number;
+  handyman_fees: number | null;
+  last_job_at: string | null;
+  reviews: { id: number; rating: number; review: string | null; booking_id: number; customer: { id: number; name: string } | null; created_at: string | null }[];
+}
+
+export interface HandymanStats {
+  total: number;
+  pending: number;
+  active: number;
+  rejected: number;
+  suspended: number;
+  disabled_by_company: number;
+  with_jobs: number;
+  rating: { average: number | null; count: number };
+  companies: { id: number; name: string; handymen: number }[];
+}
+
+// ── Food delivery & restaurants (phase 4) ───────────────────────────────
+export type FoodOrderStatus = "new" | "preparing" | "ready" | "delivering" | "completed" | "rejected" | "cancelled";
+export type FoodDriverStatus = "available" | "busy" | "offline";
+export type ReservationStatus = "pending" | "confirmed" | "seated" | "completed" | "cancelled" | "no_show" | "rejected";
+export type RestaurantStatus = "active" | "busy" | "maintenance";
+
+/** Restaurant names are translatable; branch is often empty. */
+export interface RestaurantRef { id: number; name: Localized | string | null; branch: Localized | string | null }
+
+export interface FoodDeliveryStats {
+  period: { key: ServiceModulePeriod; from: string | null; to: string };
+  currency: string;
+  totals: {
+    orders: Metric;
+    gmv: Metric;
+    active: number;
+    completed: number;
+    cancelled: number;
+    completion_rate: number | null;
+    cancellation_rate: number | null;
+    average_order_value: number | null;
+    rating: { average: number | null; count: number };
+  };
+  /** Averages over completed orders of the period, in minutes. */
+  timings: {
+    delivery_minutes: number | null;
+    accept_minutes: number | null;
+    prep_minutes: number | null;
+    ride_minutes: number | null;
+    on_time_rate: number | null;
+  };
+  split: { type: Record<string, number>; payment_method: Record<string, number> };
+  pipeline: { status: FoodOrderStatus; group: StatusGroup; count: number }[];
+  /** Orders open right now, whatever their age. */
+  live: { status: FoodOrderStatus; count: number; oldest_at: string | null }[];
+  top_restaurants: (RestaurantRef & {
+    orders: number; completed: number; cancelled: number; gmv: number;
+    delivery_minutes: number | null; rating: number | null; ratings_count: number;
+  })[];
+  top_items: { name: Localized | string | null; quantity: number; orders: number; revenue: number }[];
+  drivers: { total: number; active: number; available: number; busy: number; offline: number; pending_approval: number; with_open_orders: number };
+  restaurants: RestaurantRef[];
+}
+
+export interface FoodOrder extends LedgerBooking {
+  restaurant: RestaurantRef | null;
+  type: "delivery" | "pickup";
+  driver: { id: number; name: string | null } | null;
+  items_count: number;
+  delivered_at: string | null;
+  fulfilment_minutes: number | null;
+  estimated_max_minutes: number | null;
+}
+
+export interface FoodOrderTracking {
+  id: number;
+  reference: string;
+  status: FoodOrderStatus;
+  type: "delivery" | "pickup";
+  restaurant: (RestaurantRef & { phone: string | null; address: string | null; provider_id: number | null }) | null;
+  driver: {
+    id: number; name: string; phone: string | null; vehicle_type: string | null; status: FoodDriverStatus;
+    rating: number | null; is_active: boolean; approval_status: string | null;
+  } | null;
+  delivery: {
+    address: string | null; lat: number | null; lng: number | null;
+    estimated_min: number | null; estimated_max: number | null; delay_minutes: number | null;
+  };
+  stages: { key: string; at: string | null; minutes_since_previous: number | null }[];
+  timings: {
+    accept_minutes: number | null; prep_minutes: number | null; wait_for_pickup_minutes: number | null;
+    ride_minutes: number | null; total_minutes: number | null; on_time: boolean | null;
+  };
+  tracking: { id: number; status: string; lat: number | null; lng: number | null; driver_id: number | null; at: string | null }[];
+  rating: { rating: number; comment: string | null; provider_reply: string | null; created_at: string | null } | null;
+}
+
+export interface FoodDriver {
+  id: number;
+  name: string;
+  phone: string | null;
+  code: string | null;
+  vehicle_type: string | null;
+  delivery_type: string | null;
+  status: FoodDriverStatus;
+  rating: number | null;
+  is_active: boolean;
+  approval_status: string | null;
+  restaurant: { id: number; name: Localized | string | null } | null;
+  orders: { total: number; open: number; completed: number };
+  last_order_at: string | null;
+  last_ping_at: string | null;
+  created_at: string | null;
+}
+
+export interface RestaurantStats {
+  currency: string;
+  restaurants: { total: number; active: number; busy: number; maintenance: number; delivery_enabled: number; taking_reservations: number };
+  floor: { halls: number; tables: number; bookable_tables: number; seats: number };
+  reservations: {
+    total: number; open: number; completed: number; cancelled: number; cancellation_rate: number | null;
+    today: number; upcoming: number; overdue_open: number; guests_upcoming: number;
+    deposits_paid: { count: number; amount: number };
+  };
+  pipeline: { status: ReservationStatus; group: StatusGroup; count: number }[];
+  waitlist_now: number;
+  dining_now: number;
+  rating: { average: number | null; count: number };
+  options: RestaurantRef[];
+}
+
+export interface RestaurantSummary extends RestaurantRef {
+  type: { id: number; name: Localized | string | null } | null;
+  provider: { id: number; name: string | null } | null;
+  city: string | null;
+  area: string | null;
+  status: RestaurantStatus;
+  is_delivery: boolean;
+  views: number;
+  image_url: string | null;
+  floor: { halls: number; tables: number; seats: number };
+  reservations: { total: number; upcoming: number; completed: number; cancelled: number };
+  orders: { total: number; open: number; completed: number; gmv: number };
+  rating: { average: number | null; count: number };
+  created_at: string | null;
+}
+
+export interface RestaurantTable {
+  id: number; code: string; capacity: number; min_guests: number | null; max_guests: number | null;
+  shape: string | null; is_bookable: boolean; is_active: boolean;
+}
+
+export interface RestaurantDetail extends RestaurantSummary {
+  description: Localized | string | null;
+  contact: { landline: string | null; phone_1: string | null; phone_2: string | null; whatsapp: string | null; email: string | null };
+  location: { country: string | null; city: string | null; area: string | null; address: string | null; lat: number | null; lng: number | null };
+  images: { url: string | null; is_primary: boolean }[];
+  opening_hours: { day: string; from: string; to: string }[];
+  halls: {
+    id: number; name: string; type: Localized | string | null; is_active: boolean; layout_status: string | null;
+    floor: number | null; default_duration_min: number | null; buffer_min: number | null; image_url: string | null;
+    tables: RestaurantTable[];
+  }[];
+  /** Stored per provider: shared by all restaurants of the same provider. */
+  reservation_settings: {
+    confirmation_mode: string | null; duration_minutes: number | null; gap_minutes: number | null; booking_cutoff_minutes: number | null;
+    party_size: { min: number | null; max: number | null }; modify_until_minutes: number | null; free_cancel_until_minutes: number | null;
+    payment_mode: string | null; deposit: { type: string; value: number | null } | null; no_show_fee: { type: string | null; value: number | null } | null;
+    mark_no_show_after_minutes: number | null; late_grace_minutes: number | null; waitlist_enabled: boolean; walk_in_allowed: boolean;
+    seating_mode: string | null; qr_checkin_enabled: boolean; multi_halls_enabled: boolean; policy: string | null;
+  } | null;
+  order_settings: {
+    acceptance_mode: string | null; preparation_minutes: number | null; auto_cancel_after_minutes: number | null; allow_edit: boolean;
+    delivery_type: string | null; auto_assign_driver: boolean; max_distance_km: number | null; min_order_value: number | null; show_out_of_stock: boolean;
+  } | null;
+  menu: {
+    categories_total: number; items_total: number; items_active: number; items_out_of_stock: number;
+    price: { min: number; max: number; average: number } | null;
+    categories: {
+      id: number; name: Localized | string | null; status: string; is_visible: boolean;
+      items: { id: number; name: Localized | string | null; price: number | null; status: string; is_visible: boolean; is_out_of_stock: boolean; prep_time_min: number | null; calories: number | null }[];
+    }[];
+  };
+  reservation_statuses: { status: ReservationStatus; count: number }[];
+  order_statuses: { status: FoodOrderStatus; count: number }[];
+  waitlist_now: number;
+  dining_now: number;
+  staff: number;
+}
+
+export interface Reservation extends LedgerBooking {
+  restaurant: RestaurantRef | null;
+  hall: { id: number; name: string | null } | null;
+  table: { id: number; code: string | null } | null;
+  guest_count: number;
+  date: string | null;
+  start_time: string | null;
+  end_time: string | null;
+  deposit: { amount: number | null; paid: boolean } | null;
+  source: string | null;
+  rating: number | null;
+  checked_in_at: string | null;
+  seated_at: string | null;
+}
+
+// ── Parcel delivery (phase 4) ───────────────────────────────────────────
+export type ParcelStatus = "pending" | "broadcasting" | "offer_accepted" | "arrived_at_pickup" | "picked_up" | "arrived_at_dropoff" | "delivered" | "cancelled";
+
+/** A courier is a provider (parcel company / freelancer) or a fleet driver; rows without a driver_type keep only their id. */
+export interface ParcelCourier { id: number; kind: "provider" | "fleet_driver" | null; name: string | null; phone: string | null }
+
+export interface ParcelRanked extends ModuleRanked { id: number | null; name: Localized | string | null }
+
+export interface ParcelStats {
+  period: { key: ServiceModulePeriod; from: string | null; to: string };
+  currency: string;
+  totals: {
+    bookings: Metric;
+    gmv: Metric;
+    active: number;
+    completed: number;
+    cancelled: number;
+    completion_rate: number | null;
+    cancellation_rate: number | null;
+    average_value: number | null;
+    rating: { average: number | null; count: number };
+  };
+  split: { delivery_type: Record<string, number>; payment_method: Record<string, number> };
+  pipeline: { status: ParcelStatus; group: StatusGroup; count: number }[];
+  live: { status: ParcelStatus; count: number; oldest_at: string | null }[];
+  offers: {
+    total: number;
+    by_status: Record<"pending" | "accepted" | "rejected" | "expired", number>;
+    bookings_with_offers: number;
+    offers_per_booking: number | null;
+    average_price: number | null;
+    average_accepted_price: number | null;
+    average_eta_minutes: number | null;
+    open_for_offers_now: number;
+    waiting_first_offer_now: number;
+  };
+  stops: { total: number; by_status: Record<"pending" | "arrived" | "delivered" | "failed", number>; multi_stop_bookings: number };
+  top_categories: ParcelRanked[];
+  top_vehicle_types: ParcelRanked[];
+  top_couriers: (ParcelCourier & ModuleRanked)[];
+  categories: { id: number; name: Localized | string | null; is_active: boolean }[];
+  vehicle_types: { id: number; name: Localized | string | null; is_active: boolean }[];
+}
+
+export interface ParcelBooking extends LedgerBooking {
+  delivery_type: "instant" | "scheduled";
+  weight_kg: number | null;
+  category: { id: number; name: Localized | string | null } | null;
+  vehicle_type: { id: number; name: Localized | string | null } | null;
+  stops: number;
+  stops_delivered: number;
+  offers: number;
+  courier: ParcelCourier | null;
+}
+
+export interface ParcelBookingDetail {
+  id: number;
+  reference: string;
+  status: ParcelStatus;
+  status_group: StatusGroup;
+  delivery_type: "instant" | "scheduled";
+  scheduled_at: string | null;
+  category: { id: number; name: Localized | string | null } | null;
+  vehicle_type: { id: number; name: Localized | string | null; max_weight_kg: number | null; base_price: number | null; price_per_km: number | null } | null;
+  parcel: { weight_kg: number | null; description: string | null; is_fragile: boolean; requires_handling: boolean; photo_url: string | null };
+  pickup: { label: string | null; contact_name: string | null; contact_phone: string | null; lat: number | null; lng: number | null } | null;
+  stops: {
+    id: number; order: number; recipient_name: string | null; recipient_phone: string | null; address: string | null;
+    lat: number | null; lng: number | null; building_notes: string | null; notes: string | null; weight_kg: number | null;
+    category: Localized | string | null; status: "pending" | "arrived" | "delivered" | "failed"; delivered_at: string | null;
+    has_otp: boolean; proof_photo_url: string | null;
+  }[];
+  offers: { id: number; courier: ParcelCourier; price: number | null; eta_minutes: number | null; status: string; is_accepted_offer: boolean; created_at: string | null }[];
+  courier: ParcelCourier | null;
+  cancellation: { reason: string | null; by: string | null } | null;
+  rating: { rating: number; review: string | null } | null;
+  activity: { at: string | null; type: "placed" | "status" | "offer" | "stop_delivered" | "last_update"; status: string; detail: number | string | null }[];
+}
+
+// ── Property rentals (phase 4) ──────────────────────────────────────────
+export type PropertyListingStatus = "pending" | "active" | "inactive" | "rejected";
+export type PropertyBookingStatus = "pending" | "confirmed" | "checked_in" | "completed" | "not_attend" | "canceled" | "unknown";
+export type OccupancyPeriod = "7d" | "30d" | "90d" | "365d";
+
+export interface PropertyOccupancy { rate: number | null; booked_nights: number; bookable_nights: number; blocked_nights: number }
+/** listed_* = stored on the listing (what the apps show); average/count = computed from property reviews. */
+export interface PropertyRating { listed_average: number | null; listed_count: number; average: number | null; count: number }
+
+export interface PropertyStats {
+  period: { key: ServiceModulePeriod; from: string | null; to: string };
+  currency: string;
+  listings: {
+    total: number; by_status: Record<PropertyListingStatus, number>; rooms: number; cities: number;
+    with_bookings: number; average_base_price: number | null;
+  };
+  totals: {
+    bookings: Metric; gmv: Metric; active: number; completed: number; cancelled: number;
+    completion_rate: number | null; cancellation_rate: number | null;
+    average_stay_nights: number | null; average_nightly_rate: number | null;
+  };
+  occupancy: { from: string; to: string; booked_nights: number; bookable_nights: number; rate: number | null };
+  now: { in_house: number; arrivals_today: number; arrivals_next_7_days: number; pending_requests: number; overdue_check_ins: number };
+  pipeline: { status: PropertyBookingStatus; group: StatusGroup; count: number }[];
+  split: { payment_method: Record<string, number>; payment_status: Record<string, number> };
+  rating: PropertyRating;
+  types: { id: number; name: Localized | string | null; listings: number }[];
+  cities: string[];
+}
+
+export interface PropertySummary {
+  id: number;
+  title: string;
+  status: PropertyListingStatus | string;
+  type: { id: number; name: Localized | string | null } | null;
+  provider: { id: number; name: string | null } | null;
+  city: string | null;
+  area: string | null;
+  base_price: number | null;
+  currency: string;
+  max_adults: number | null;
+  size: { value: number; unit: string } | null;
+  rooms: number;
+  rating: PropertyRating;
+  created_at: string | null;
+  image_url: string | null;
+  bookings: { total: number; upcoming: number; open: number; completed: number; cancelled: number; gmv: number };
+  occupancy: PropertyOccupancy | null;
+}
+
+export interface PropertyRoom { id: number; type: Localized | string | null; beds: { type: Localized | string | null; count: number }[]; photos: (string | null)[] }
+
+/** The summary's "rooms" is a count; the detail returns the room list instead. */
+export interface PropertyDetail extends Omit<PropertySummary, "rooms"> {
+  rooms: PropertyRoom[];
+  occupancy_window: { from: string; to: string };
+  description: string | null;
+  location: { country: string | null; city: string | null; area: string | null; address: string | null; lat: number | null; lng: number | null; is_visible: boolean | null };
+  house_rules: { check_in_time: string | null; check_out_time: string | null; max_children: number | null; children_equivalent_to_adult: number | null };
+  fees: { security_deposit: number | null; cleaning_fee: number | null };
+  building: { floor: number | null; has_elevator: boolean | null };
+  media: { video_url: string | null; vr_url: string | null };
+  images: { id: number; url: string | null; is_primary: boolean }[];
+  amenities: { id: number; name: Localized | string | null; category: { id: number; name: Localized | string | null } | null }[];
+  calendar: { id: number; from: string; to: string; status: "available" | "booked" | "blocked"; note: string | null }[];
+  booking_statuses: { status: PropertyBookingStatus; count: number }[];
+  completed_value: number;
+  completed_nights: number;
+  updated_at: string | null;
+}
+
+export interface PropertyBooking extends LedgerBooking {
+  property: { id: number; title: string | null } | null;
+  check_in: string | null;
+  check_out: string | null;
+  nights: number | null;
+  guests: { adults: number; children: number; infants: number };
+}
+
+// ── Roadside captains & delivery fleet (phase 4) ────────────────────────
+export interface RoadsideCaptain {
+  id: number;
+  name: string;
+  company_name: string | null;
+  role: string | null;
+  phone: string | null;
+  image_url: string | null;
+  status: ProviderStatus;
+  /** providers.street_assistant_status: dispatch only goes to captains who switched it on. */
+  online: boolean;
+  created_at: string | null;
+  services_listed: number;
+  jobs: { total: number; open: number; completed: number; cancelled: number; gmv: number };
+  rating: { average: number | null; count: number };
+}
+
+export interface RoadsideCaptainDetail extends RoadsideCaptain {
+  email: string | null;
+  city: string | null;
+  address: string | null;
+  completed_value: number;
+  last_job_at: string | null;
+  statuses: { status: string; count: number }[];
+  services: { id: number; title: Localized | string | null; price: number | null; is_active: boolean; jobs: number }[];
+}
+
+export interface RoadsideCaptainStats {
+  total: number; online: number; with_open_jobs: number; active: number; pending: number; suspended: number; rejected: number;
+  services_listed: number; rating: { average: number | null; count: number };
+}
+
+export interface DeliveryDriverStats {
+  total: number; active: number; available: number; busy: number; offline: number;
+  approval: Record<string, number>; delivery_type: Record<string, number>; vehicle_type: Record<string, number>;
+  with_open_orders: number; with_open_parcels: number; emergencies_active: number;
+}
+
+export interface DeliveryDriverDetail {
+  id: number;
+  name: string;
+  phone: string | null;
+  email: string | null;
+  code: string | null;
+  vehicle_type: string | null;
+  delivery_type: string | null;
+  status: FoodDriverStatus;
+  rating: number | null;
+  is_active: boolean;
+  approval_status: string | null;
+  restaurant: RestaurantRef | null;
+  company: { id: number; name: string | null } | null;
+  verification: { email_verified: boolean; phone_verified: boolean; has_national_id: boolean; has_bank_account: boolean; bank_name: string | null };
+  location: { lat: number | null; lng: number | null; last_ping_at: string | null };
+  daily_goal: { earnings: number | null; deliveries: number | null };
+  orders: { total: number; open: number; completed: number; cancelled: number; gmv: number; ride_minutes: number | null; last_order_at: string | null };
+  ratings: { average: number | null; count: number; recent: { id: number; order_id: number | null; rating: number; comment: string | null; created_at: string | null }[] };
+  parcels: {
+    total: number; open: number; completed: number; cancelled: number; gmv: number;
+    offers: { total: number; accepted: number; pending: number };
+    recent: { id: number; reference: string; status: ParcelStatus; status_group: StatusGroup; amount: number | null; created_at: string | null }[];
+  };
+  vehicles: { id: number; type: Localized | string | null; make: Localized | string | null; model: Localized | string | null; color: Localized | string | null; year: number | null; plate: string; approval_status: string }[];
+  documents: { id: number; type: string; status: string; url: string | null; uploaded_at: string | null; expires_at: string | null; rejection_reason: string | null }[];
+  emergencies: { id: number; type: string; status: string; created_at: string | null; resolved_at: string | null }[];
+  created_at: string | null;
+}

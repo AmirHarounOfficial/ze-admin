@@ -1,80 +1,86 @@
+// Roadside captains: providers serving the Street Assistant module, with their switch-on state,
+// listed services and roadside jobs. Read-only (approval and suspension live in the provider registry).
 import React, { useState } from "react";
-import { useNavigate, useOutletContext } from "react-router";
-import { Plus, MapPin, Star } from "lucide-react";
+import { useNavigate } from "react-router";
+import { keepPreviousData, useQuery } from "@tanstack/react-query";
+import { Star } from "lucide-react";
 import { C } from "@/theme";
 import { t } from "@/i18n";
-import { RootCtx } from "@/types";
-import { Stat, SearchBar, PrimaryBtn, Tabs, TableWrapper, Th, Td, Avatar, StatusBadge, Pagination } from "@/components/ui/CommonUI";
+import { SearchBar, SkeletonRow, Stat, StatusBadge, TableWrapper, Td, Th } from "@/components/ui/CommonUI";
+import { EmptyRow, ErrorBlock, Pager } from "@/components/ui/DataStates";
+import { FilterSelect, RefreshButton } from "@/components/ui/Toolbar";
+import { roadsideApi } from "@/api/endpoints";
+import { useDebounced } from "@/api/useDebounced";
+import { date, money, num } from "@/api/format";
 
-const allCaptains = [
-  { id: "CAP-201", name: "Mostafa Nasser",  phone: "+20 100 111 2233", zone: "Cairo Ring Road", status: "on_job",    jobs: 5,  rating: 4.8, vehicle: "Tow Truck",    joined: "Jan 2024" },
-  { id: "CAP-202", name: "Ahmed Fawzy",     phone: "+20 111 333 4455", zone: "Alexandria",      status: "available", jobs: 3,  rating: 4.9, vehicle: "Service Van",  joined: "Feb 2024" },
-  { id: "CAP-203", name: "Wael Samir",      phone: "+20 101 555 6677", zone: "Giza Plateau",    status: "offline",   jobs: 0,  rating: 4.6, vehicle: "Tow Truck",    joined: "Mar 2024" },
-  { id: "CAP-204", name: "Karim Barakat",   phone: "+20 122 777 8899", zone: "6th October",     status: "on_job",    jobs: 7,  rating: 4.7, vehicle: "Recovery Truck", joined: "Apr 2024" },
-  { id: "CAP-205", name: "Sherif Mansour",  phone: "+20 100 999 0011", zone: "New Cairo",       status: "available", jobs: 2,  rating: 4.9, vehicle: "Service Van",  joined: "Jan 2024" },
-];
+type Online = "all" | "1" | "0";
 
 export function CaptainsPage() {
   const navigate = useNavigate();
-  const { showToast } = useOutletContext<RootCtx>();
-  const [tab, setTab] = useState("All");
-  const [capStatuses, setCapStatuses] = useState<Record<string, string>>({});
-
-  const filtered = tab === "All" ? allCaptains
-    : allCaptains.filter(c => {
-        const st = capStatuses[c.id] ?? c.status;
-        if (tab === "On Job")    return st === "on_job";
-        if (tab === "Available") return st === "available";
-        if (tab === "Offline")   return st === "offline";
-        return true;
-      });
+  const [online, setOnline] = useState<Online>("all");
+  const [search, setSearch] = useState("");
+  const [page, setPage] = useState(1);
+  const debounced = useDebounced(search);
+  const stats = useQuery({ queryKey: ["roadside", "captains", "stats"], queryFn: roadsideApi.captainStats });
+  const params = { online: online === "all" ? undefined : (Number(online) as 0 | 1), search: debounced.trim() || undefined, page, per_page: 20 };
+  const list = useQuery({ queryKey: ["roadside", "captains", params], queryFn: () => roadsideApi.captains(params), placeholderData: keepPreviousData });
+  const s = stats.data;
+  const cols = 8;
 
   return (
     <div className="space-y-4">
-      <div className="grid grid-cols-4 gap-4">
-        <Stat label={t("Total Captains")} value={allCaptains.length} />
-        <Stat label={t("On Job")}         value={allCaptains.filter(c => c.status === "on_job").length}    color={C.orange} />
-        <Stat label={t("Available")}      value={allCaptains.filter(c => c.status === "available").length} color={C.green}  />
-        <Stat label={t("Offline")}        value={allCaptains.filter(c => c.status === "offline").length}   color={C.textMuted} />
+      <div className="grid grid-cols-2 xl:grid-cols-5 gap-3.5">
+        <Stat label={t("Captains")} value={s ? num(s.total) : "—"} />
+        <Stat label={t("Street assistance on")} value={s ? num(s.online) : "—"} color={C.green} />
+        <Stat label={t("On a job now")} value={s ? num(s.with_open_jobs) : "—"} color={C.orange} />
+        <Stat label={t("Roadside services listed")} value={s ? num(s.services_listed) : "—"} />
+        <Stat label={t("Average rating")} value={s?.rating.average != null ? `${s.rating.average.toFixed(2)} (${num(s.rating.count)})` : "—"} />
       </div>
 
-      <div className="flex items-center gap-3">
-        <SearchBar placeholder={t("Search by name, zone, vehicle…")} />
-        <PrimaryBtn small onClick={() => showToast("Captain onboarding link sent.")}><Plus size={12} />{t("Add Captain")}</PrimaryBtn>
+      <div className="flex items-center gap-3 flex-wrap">
+        <FilterSelect label="Street assistance" value={online} onChange={v => { setOnline(v); setPage(1); }} options={[
+          { value: "all", label: "All captains" }, { value: "1", label: "Street assistance on" }, { value: "0", label: "Street assistance off" },
+        ]} />
+        <SearchBar placeholder={t("Search by name, company, phone or email…")} value={search} onChange={v => { setSearch(v); setPage(1); }} />
+        <RefreshButton busy={list.isFetching} onClick={() => { list.refetch(); stats.refetch(); }} />
       </div>
 
-      <Tabs tabs={["All", "On Job", "Available", "Offline"]} active={tab} onChange={setTab} />
-
-      <TableWrapper>
-        <thead><tr><Th>{t("Captain ID")}</Th><Th>{t("Name")}</Th><Th>{t("Zone")}</Th><Th>{t("Vehicle")}</Th><Th>{t("Jobs Today")}</Th><Th>{t("Rating")}</Th><Th>{t("Status")}</Th><Th></Th></tr></thead>
-        <tbody>
-          {filtered.map(c => {
-            const status = capStatuses[c.id] ?? c.status;
-            return (
-              <tr key={c.id} className="hover:bg-slate-50/60 transition-colors">
-                <Td mono>{c.id}</Td>
-                <Td><div className="flex items-center gap-2"><Avatar name={c.name} size={28} />{c.name}</div></Td>
-                <Td><div className="flex items-center gap-1 text-xs" style={{ color: C.textSecondary }}><MapPin size={10} />{c.zone}</div></Td>
-                <Td><span className="text-xs" style={{ color: C.textSecondary }}>{c.vehicle}</span></Td>
-                <Td mono>{c.jobs}</Td>
-                <Td>
-                  <div className="flex items-center gap-1">
-                    <Star size={11} fill={C.gold} stroke="none" />
-                    <span className="text-xs font-medium" style={{ color: C.textPrimary }}>{c.rating}</span>
-                  </div>
-                </Td>
-                <Td><StatusBadge status={status} /></Td>
-                <Td>
-                  <button className="px-2 py-1 rounded text-xs border hover:bg-gray-50 font-medium"
-                    style={{ borderColor: C.border, color: C.textSecondary }}
-                    onClick={() => navigate(`/operations/roadside/captains/${c.id}`)}>{t("View")}</button>
-                </Td>
-              </tr>
-            );
-          })}
-        </tbody>
-      </TableWrapper>
-      <Pagination total={`${allCaptains.length} captains`} showing={`1–${filtered.length}`} />
+      {list.isError ? <ErrorBlock error={list.error} onRetry={() => list.refetch()} /> : (
+        <TableWrapper>
+          <thead>
+            <tr>
+              <Th>{t("Captain")}</Th><Th>{t("Account")}</Th><Th>{t("Street assistance")}</Th><Th>{t("Services")}</Th>
+              <Th>{t("Jobs")}</Th><Th>{t("Completed value")}</Th><Th>{t("Rating")}</Th><Th>{t("Joined")}</Th>
+            </tr>
+          </thead>
+          <tbody style={{ opacity: list.isPlaceholderData ? 0.6 : 1 }}>
+            {list.isPending ? Array.from({ length: 4 }).map((_, i) => <SkeletonRow key={i} cols={cols} />)
+              : list.data.data.length === 0 ? <EmptyRow cols={cols} label="No roadside captains match these filters." />
+              : list.data.data.map(c => (
+                <tr key={c.id} className="cursor-pointer hover:bg-slate-500/5" onClick={() => navigate(`/operations/roadside/captains/${c.id}`)}>
+                  <Td>
+                    <span className="block font-medium" dir="auto">{c.name}</span>
+                    {c.company_name && <span className="block text-xs" style={{ color: C.textMuted }} dir="auto">{c.company_name}</span>}
+                    {c.phone && <span className="block text-xs" style={{ color: C.textMuted }} dir="ltr">{c.phone}</span>}
+                  </Td>
+                  <Td><StatusBadge status={c.status} /></Td>
+                  <Td><StatusBadge status={c.online ? "online" : "offline"} /></Td>
+                  <Td mono>{num(c.services_listed)}</Td>
+                  <Td>
+                    <span className="font-mono">{num(c.jobs.total)}</span>
+                    <span className="block text-xs" style={{ color: C.textMuted }}>{num(c.jobs.open)} {t("open")} · {num(c.jobs.completed)} {t("completed")}</span>
+                  </Td>
+                  <Td mono>{money(c.jobs.gmv)}</Td>
+                  <Td>{c.rating.average !== null
+                    ? <span className="flex items-center gap-1 text-xs"><Star size={11} fill={C.orange} color={C.orange} />{c.rating.average.toFixed(2)} ({c.rating.count})</span>
+                    : <span style={{ color: C.textMuted }}>—</span>}</Td>
+                  <Td><span style={{ color: C.textMuted }}>{date(c.created_at)}</span></Td>
+                </tr>
+              ))}
+          </tbody>
+        </TableWrapper>
+      )}
+      {list.data && <Pager page={list.data.meta.current_page} lastPage={list.data.meta.last_page} total={list.data.meta.total} onChange={setPage} />}
     </div>
   );
 }

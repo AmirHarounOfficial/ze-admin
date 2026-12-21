@@ -1,110 +1,214 @@
+// One rental listing: details, photos, amenities, rooms and beds, the host calendar, occupancy and bookings.
 import React, { useState } from "react";
-import { useParams, useNavigate, useOutletContext } from "react-router";
-import { BarChart3, Calendar, DollarSign, Calculator, CheckCircle2 } from "lucide-react";
+import { Navigate, useNavigate, useParams } from "react-router";
+import { useQuery } from "@tanstack/react-query";
+import { BarChart3, CalendarDays, DollarSign, ExternalLink, Home, Star } from "lucide-react";
 import { C } from "@/theme";
 import { t } from "@/i18n";
-import { RootCtx } from "@/types";
-import {
-  BackBtn, DetailHeader, PrimaryBtn, OutlineBtn, KPICard, Tabs, InfoCard, InfoRow, StatusBadge, TableWrapper, Th, Td, Avatar, StarRating
-} from "@/components/ui/CommonUI";
+import { BackBtn, InfoCard, InfoRow, KPICard, OutlineBtn, StatusBadge } from "@/components/ui/CommonUI";
+import { ErrorBlock, LoadingBlock } from "@/components/ui/DataStates";
+import { CountTabs, PeriodSwitch } from "@/components/ui/Toolbar";
+import { PropertyBookingsTable } from "@/components/property/PropertyBookingsTable";
+import { propertiesApi } from "@/api/endpoints";
+import { date, dateTime, localized, money, num } from "@/api/format";
+import type { OccupancyPeriod, PropertyDetail } from "@/api/types";
+import { ratingLabel } from "./PropertyPage";
 
-const allListings = [
-  { id: "PR-801", name: "Luxury Nile View Apt",    provider: "PropEgypt",      provId: "M-0408", type: "Apartment", city: "Zamalek",     price: 1200, commission: 4, occupancy: 82, bookings: 24, status: "active",    flag: false },
-  { id: "PR-800", name: "Garden Villa Maadi",       provider: "HomeStay Co.",   provId: "M-0412", type: "Villa",     city: "Maadi",       price: 3500, commission: 4, occupancy: 61, bookings: 11, status: "active",    flag: false },
-  { id: "PR-799", name: "Studio – New Cairo",       provider: "PropEgypt",      provId: "M-0408", type: "Studio",    city: "New Cairo",   price: 650,  commission: 4, occupancy: 74, bookings: 36, status: "active",    flag: false },
-  { id: "PR-798", name: "Beach Cabin Alexandria",   provider: "SeaView Props",  provId: "M-0415", type: "Cabin",     city: "Alexandria",  price: 900,  commission: 4, occupancy: 90, bookings: 29, status: "active",    flag: false },
-  { id: "PR-797", name: "Downtown Loft",            provider: "CityRent EG",    provId: "M-0419", type: "Apartment", city: "Downtown",    price: 800,  commission: 4, occupancy: 45, bookings: 5,  status: "suspended", flag: true  },
-  { id: "PR-796", name: "North Coast Chalet",       provider: "SeaView Props",  provId: "M-0415", type: "Chalet",    city: "North Coast", price: 2200, commission: 4, occupancy: 71, bookings: 18, status: "active",    flag: false },
-  { id: "PR-795", name: "Heliopolis Family Apt",    provider: "HomeStay Co.",   provId: "M-0412", type: "Apartment", city: "Heliopolis",  price: 980,  commission: 4, occupancy: 0,  bookings: 0,  status: "pending",   flag: false },
-  { id: "PR-794", name: "Giza Pyramid View Room",   provider: "TourStay",       provId: "M-0421", type: "Room",      city: "Giza",        price: 450,  commission: 4, occupancy: 55, bookings: 42, status: "active",    flag: false },
+const BACK = "/operations/property";
+type Tab = "Overview" | "Rooms" | "Calendar" | "Bookings";
+
+const OCCUPANCY_PERIODS: { key: OccupancyPeriod; label: string }[] = [
+  { key: "30d", label: "30 Days" },
+  { key: "90d", label: "90 Days" },
+  { key: "365d", label: "12 Months" },
 ];
 
 export function PropertyDetailPage() {
-  const { id = "PR-801" } = useParams();
+  const { id = "" } = useParams();
   const navigate = useNavigate();
-  const { showToast } = useOutletContext<RootCtx>();
-  const [tab, setTab] = useState("Overview");
-  const listing = allListings.find(l => l.id === id) ?? allListings[0];
+  const [tab, setTab] = useState<Tab>("Overview");
+  const [period, setPeriod] = useState<OccupancyPeriod>("90d");
+  const valid = /^\d+$/.test(id);
+  const q = useQuery({ queryKey: ["properties", "detail", id, period], queryFn: () => propertiesApi.get(id, period), enabled: valid });
+
+  if (!valid) return <Navigate to={BACK} replace />;
+  if (q.isPending) return <LoadingBlock label="Loading listing…" />;
+  if (q.isError) return <div className="space-y-4"><BackBtn to={BACK} /><ErrorBlock error={q.error} onRetry={() => q.refetch()} /></div>;
+
+  const p = q.data;
+  const o = p.occupancy;
 
   return (
     <div className="space-y-5">
-      <div className="flex items-center gap-3">
-        <BackBtn to="/operations/property" />
-        <DetailHeader title={listing.name} id={id} subtitle={`${listing.type} · ${listing.city} · ${listing.provider}`} badge={listing.status}
-          actions={
-            <div className="flex gap-2">
-              {listing.status === "pending" && <PrimaryBtn small onClick={() => showToast(`Listing ${id} approved.`)}>{t("Approve Listing")}</PrimaryBtn>}
-              {listing.status === "active" && <OutlineBtn small onClick={() => showToast(`Listing ${id} suspended.`)}>{t("Suspend")}</OutlineBtn>}
+      <div className="flex items-start justify-between gap-4 flex-wrap">
+        <div className="flex items-center gap-3">
+          <BackBtn to={BACK} />
+          {p.image_url
+            ? <img src={p.image_url} alt="" className="w-12 h-12 rounded-xl object-cover" style={{ background: C.bg }} />
+            : <div className="w-12 h-12 rounded-xl flex items-center justify-center" style={{ background: C.bg, color: C.textMuted }}><Home size={18} /></div>}
+          <div>
+            <div className="flex items-center gap-2 flex-wrap">
+              <h1 className="text-lg font-bold" style={{ color: C.textPrimary }} dir="auto">{p.title}</h1>
+              <StatusBadge status={p.status} />
             </div>
-          } />
+            <div className="text-xs mt-0.5" style={{ color: C.textMuted }}>
+              <span className="font-mono">#{p.id}</span>
+              {p.type && <> · <span dir="auto">{localized(p.type.name)}</span></>}
+              {p.city && <> · <span dir="auto">{[p.area, p.city].filter(Boolean).join(", ")}</span></>}
+              {p.provider && <> · <span dir="auto">{p.provider.name ?? `#${p.provider.id}`}</span></>}
+            </div>
+          </div>
+        </div>
+        <div className="flex items-center gap-2">
+          <PeriodSwitch value={period} options={OCCUPANCY_PERIODS} onChange={setPeriod} />
+          {p.provider && (
+            <OutlineBtn small onClick={() => navigate(`/providers/registry/${p.provider!.id}`)}><ExternalLink size={12} />{t("Host profile")}</OutlineBtn>
+          )}
+        </div>
       </div>
 
-      <div className="grid grid-cols-4 gap-4">
-        <KPICard title={t("Occupancy Rate")}  value={`${listing.occupancy}%`} sub={t("Current month")}  trend="+3%"  trendUp    icon={<BarChart3 size={15} />}   accent={C.green}  />
-        <KPICard title={t("Total Bookings")}  value={String(listing.bookings)} sub={t("Confirmed")}     trend="+4"   trendUp    icon={<Calendar size={15} />}    accent={C.blue}   />
-        <KPICard title={t("Nightly Rate")}    value={`EGP ${listing.price}`}  sub={t("Host-set price")} trend="0"    trendUp    icon={<DollarSign size={15} />}  accent={C.orange} />
-        <KPICard title={t("Commission")}      value={`${listing.commission}%`} sub={t("Platform fee")}  trend="fixed" trendUp   icon={<Calculator size={15} />}  accent={C.purple} />
+      <div className="grid grid-cols-2 xl:grid-cols-4 gap-3.5">
+        <KPICard title={t("Bookings")} value={num(p.bookings.total)}
+          sub={`${num(p.bookings.upcoming)} ${t("upcoming")} · ${num(p.bookings.open)} ${t("open")} · ${num(p.bookings.cancelled)} ${t("cancelled")}`}
+          icon={<BarChart3 size={15} />} accent={C.blueMid} />
+        <KPICard title={t("Completed stays value")} value={money(p.completed_value, p.currency)}
+          sub={`${num(p.bookings.completed)} ${t("stays")} · ${num(p.completed_nights)} ${t("nights")}`} icon={<DollarSign size={15} />} accent={C.green} />
+        <KPICard title={t("Occupancy")} value={o?.rate == null ? "—" : `${o.rate}%`}
+          sub={o ? `${num(o.booked_nights)} / ${num(o.bookable_nights)} ${t("nights")} · ${num(o.blocked_nights)} ${t("blocked")}` : "—"}
+          icon={<CalendarDays size={15} />} accent={C.purple} />
+        <KPICard title={t("Rating")} value={ratingLabel(p.rating)}
+          sub={p.rating.count > 0 ? t("From guest reviews") : t("Shown on the listing; no guest reviews recorded")} icon={<Star size={15} />} accent={C.orange} />
       </div>
 
-      <Tabs tabs={["Overview", "Booking History", "Reviews"]} active={tab} onChange={setTab} />
+      <CountTabs value={tab} onChange={setTab} tabs={[
+        { key: "Overview", label: "Overview" },
+        { key: "Rooms", label: "Rooms", count: p.rooms.length },
+        { key: "Calendar", label: "Calendar", count: p.calendar.length },
+        { key: "Bookings", label: "Bookings", count: p.bookings.total },
+      ]} />
 
-      {tab === "Overview" && (
-        <div className="grid grid-cols-2 gap-4">
-          <InfoCard title={t("Listing Details")}>
-            <InfoRow label={t("Listing ID")}     value={id} mono />
-            <InfoRow label={t("Property Name")}  value={listing.name} />
-            <InfoRow label={t("Type")}           value={listing.type} />
-            <InfoRow label={t("City")}           value={listing.city} />
-            <InfoRow label={t("Host Provider")}  value={listing.provider} />
-            <InfoRow label={t("Provider ID")}    value={listing.provId} mono />
-            <InfoRow label={t("Status")}         value={<StatusBadge status={listing.status} />} />
-          </InfoCard>
-          <InfoCard title={t("Amenities")}>
-            {["WiFi", "Air Conditioning", "Kitchen", "Parking", "24h Security", "Swimming Pool"].map(a => (
-              <div key={a} className="flex items-center gap-2 py-2 border-b last:border-b-0" style={{ borderColor: C.border }}>
-                <CheckCircle2 size={12} color={C.green} />
-                <span className="text-xs" style={{ color: C.textSecondary }}>{a}</span>
-              </div>
-            ))}
-          </InfoCard>
-        </div>
-      )}
-
-      {tab === "Booking History" && (
-        <TableWrapper>
-          <thead><tr><Th>{t("Booking ID")}</Th><Th>{t("Guest")}</Th><Th>{t("Check-In")}</Th><Th>{t("Check-Out")}</Th><Th>{t("Nights")}</Th><Th>{t("Total")}</Th><Th>{t("Status")}</Th></tr></thead>
-          <tbody>
-            {[
-              { id: "RB-1201", guest: "Sara Mohamed",  in: "Jul 12", out: "Jul 15", nights: 3, total: `EGP ${listing.price * 3}`,  status: "completed" },
-              { id: "RB-1198", guest: "Nour Ali",      in: "Jun 28", out: "Jul 02", nights: 4, total: `EGP ${listing.price * 4}`,  status: "completed" },
-              { id: "RB-1195", guest: "Ahmed Saad",    in: "Jun 10", out: "Jun 13", nights: 3, total: `EGP ${listing.price * 3}`,  status: "completed" },
-            ].map(b => (
-              <tr key={b.id} className="hover:bg-slate-50/60 transition-colors">
-                <Td mono>{b.id}</Td><Td>{b.guest}</Td><Td>{b.in}</Td><Td>{b.out}</Td>
-                <Td>{b.nights}</Td><Td mono>{b.total}</Td><Td><StatusBadge status={b.status} /></Td>
-              </tr>
-            ))}
-          </tbody>
-        </TableWrapper>
-      )}
-
-      {tab === "Reviews" && (
-        <div className="space-y-3">
-          {[
-            { guest: "Sara Mohamed", rating: 5, text: "Fantastic location, spotless clean, host was very responsive. Highly recommended!", date: "Jul 15" },
-            { guest: "Nour Ali",     rating: 4, text: "Great apartment with a beautiful view. AC was a bit noisy but overall excellent stay.", date: "Jul 02" },
-            { guest: "Ahmed Saad",   rating: 4, text: "Very comfortable and well-equipped. Would definitely book again.", date: "Jun 13" },
-          ].map(r => (
-            <div key={r.guest} className="rounded-xl border p-4" style={{ background: C.card, borderColor: C.border }}>
-              <div className="flex items-center justify-between mb-2">
-                <div className="flex items-center gap-2"><Avatar name={r.guest} size={28} /><span className="text-sm font-medium" style={{ color: C.textPrimary }}>{r.guest}</span></div>
-                <div className="flex items-center gap-2"><StarRating rating={r.rating} /><span className="text-xs" style={{ color: C.textMuted }}>{r.date}</span></div>
-              </div>
-              <p className="text-xs leading-relaxed" style={{ color: C.textSecondary }}>{r.text}</p>
-            </div>
-          ))}
-        </div>
-      )}
+      {tab === "Overview" && <Overview p={p} />}
+      {tab === "Rooms" && <Rooms p={p} />}
+      {tab === "Calendar" && <Calendar p={p} />}
+      {tab === "Bookings" && <PropertyBookingsTable propertyId={p.id} />}
     </div>
+  );
+}
+
+function Overview({ p }: { p: PropertyDetail }) {
+  const groups = new Map<string, string[]>();
+  p.amenities.forEach(a => {
+    const key = a.category ? localized(a.category.name) : t("Other");
+    groups.set(key, [...(groups.get(key) ?? []), localized(a.name)]);
+  });
+  const yes = (v: boolean | null) => (v === null ? "—" : v ? t("Yes") : t("No"));
+
+  return (
+    <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
+      <div className="lg:col-span-2 space-y-4">
+        {p.description && (
+          <InfoCard title={t("Description")}>
+            <p className="text-xs leading-relaxed" style={{ color: C.textSecondary }} dir="auto">{p.description}</p>
+          </InfoCard>
+        )}
+        <InfoCard title={t("Photos")}>
+          {p.images.length === 0 ? <div className="text-xs" style={{ color: C.textMuted }}>{t("No photos uploaded.")}</div> : (
+            <div className="grid grid-cols-2 md:grid-cols-4 gap-2">
+              {p.images.map(img => (
+                <a key={img.id} href={img.url ?? undefined} target="_blank" rel="noreferrer" className="relative block rounded-lg overflow-hidden aspect-[4/3]" style={{ background: C.bg }}>
+                  {img.url && <img src={img.url} alt="" className="w-full h-full object-cover" />}
+                  {img.is_primary && <span className="absolute top-1 start-1 text-[10px] px-1.5 py-0.5 rounded" style={{ background: C.gold, color: "#fff" }}>{t("Cover")}</span>}
+                </a>
+              ))}
+            </div>
+          )}
+        </InfoCard>
+        <InfoCard title={t("Amenities")}>
+          {groups.size === 0 ? <div className="text-xs" style={{ color: C.textMuted }}>{t("No amenities listed.")}</div>
+            : [...groups.entries()].map(([group, names]) => (
+              <div key={group} className="mb-3 last:mb-0">
+                <div className="text-[11px] font-semibold uppercase tracking-wide mb-1.5" style={{ color: C.textMuted }} dir="auto">{group}</div>
+                <div className="flex flex-wrap gap-1.5">
+                  {names.map((n, i) => <span key={i} className="px-2 py-0.5 rounded-full text-xs" style={{ background: C.bg, color: C.textSecondary }} dir="auto">{n}</span>)}
+                </div>
+              </div>
+            ))}
+        </InfoCard>
+      </div>
+      <div className="space-y-4">
+        <InfoCard title={t("Pricing")}>
+          <InfoRow label={t("Base price per night")} value={money(p.base_price, p.currency)} mono />
+          <InfoRow label={t("Cleaning fee")} value={money(p.fees.cleaning_fee, p.currency)} mono />
+          <InfoRow label={t("Security deposit")} value={money(p.fees.security_deposit, p.currency)} mono />
+        </InfoCard>
+        <InfoCard title={t("Capacity & rules")}>
+          <InfoRow label={t("Max adults")} value={p.max_adults ?? "—"} />
+          <InfoRow label={t("Max children")} value={p.house_rules.max_children ?? "—"} />
+          <InfoRow label={t("Check-in from")} value={p.house_rules.check_in_time?.slice(0, 5) ?? "—"} />
+          <InfoRow label={t("Check-out by")} value={p.house_rules.check_out_time?.slice(0, 5) ?? "—"} />
+          <InfoRow label={t("Size")} value={p.size ? `${num(p.size.value)} ${p.size.unit}` : "—"} />
+          <InfoRow label={t("Floor")} value={p.building.floor ?? "—"} />
+          <InfoRow label={t("Elevator")} value={yes(p.building.has_elevator)} />
+        </InfoCard>
+        <InfoCard title={t("Location")}>
+          <InfoRow label={t("Address")} value={p.location.address ? <span dir="auto">{p.location.address}</span> : "—"} />
+          <InfoRow label={t("Area")} value={p.location.area ? <span dir="auto">{p.location.area}</span> : "—"} />
+          <InfoRow label={t("City")} value={p.location.city ? <span dir="auto">{p.location.city}</span> : "—"} />
+          <InfoRow label={t("Exact location shown to guests")} value={yes(p.location.is_visible)} />
+          {p.location.lat !== null && p.location.lng !== null && (
+            <a href={`https://www.google.com/maps?q=${p.location.lat},${p.location.lng}`} target="_blank" rel="noreferrer"
+              className="text-xs underline" style={{ color: C.blueMid }}>{t("Open in maps")}</a>
+          )}
+        </InfoCard>
+        <InfoCard title={t("Record")}>
+          <InfoRow label={t("Created")} value={dateTime(p.created_at)} />
+          <InfoRow label={t("Last updated")} value={dateTime(p.updated_at)} />
+          {p.media.video_url && <InfoRow label={t("Video")} value={<a href={p.media.video_url} target="_blank" rel="noreferrer" className="underline">{t("Open")}</a>} />}
+        </InfoCard>
+      </div>
+    </div>
+  );
+}
+
+function Rooms({ p }: { p: PropertyDetail }) {
+  if (p.rooms.length === 0) {
+    return <InfoCard><div className="text-xs text-center py-6" style={{ color: C.textMuted }}>{t("The host has not added rooms to this listing.")}</div></InfoCard>;
+  }
+  return (
+    <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3">
+      {p.rooms.map((r, i) => (
+        <div key={r.id} className="rounded-xl border p-4" style={{ background: C.card, borderColor: C.border }}>
+          <div className="flex items-center justify-between">
+            <span className="text-sm font-semibold" style={{ color: C.textPrimary }} dir="auto">{localized(r.type)}</span>
+            <span className="text-[11px] font-mono" style={{ color: C.textMuted }}>{i + 1}</span>
+          </div>
+          <div className="text-xs mt-1.5" style={{ color: C.textSecondary }}>
+            {r.beds.length === 0 ? t("No beds listed") : r.beds.map((b, j) => <span key={j} className="me-2" dir="auto">{b.count} × {localized(b.type)}</span>)}
+          </div>
+          {r.photos.length > 0 && <div className="text-[11px] mt-1" style={{ color: C.textMuted }}>{num(r.photos.length)} {t("photos")}</div>}
+        </div>
+      ))}
+    </div>
+  );
+}
+
+function Calendar({ p }: { p: PropertyDetail }) {
+  return (
+    <InfoCard title={t("Host calendar")}>
+      {p.calendar.length === 0
+        ? <div className="text-xs" style={{ color: C.textMuted }}>{t("No calendar ranges: every night counts as bookable for occupancy.")}</div>
+        : p.calendar.map(c => (
+          <div key={c.id} className="flex items-center justify-between gap-3 py-2 border-b last:border-b-0 text-xs" style={{ borderColor: C.border }}>
+            <span style={{ color: C.textPrimary }}>{date(c.from)} → {date(c.to)}</span>
+            <span className="flex items-center gap-2">
+              {c.note && <span style={{ color: C.textMuted }} dir="auto">{c.note}</span>}
+              <StatusBadge status={c.status} />
+            </span>
+          </div>
+        ))}
+      <div className="text-[11px] mt-3" style={{ color: C.textMuted }}>
+        {t("Occupancy window")}: {date(p.occupancy_window.from)} – {date(p.occupancy_window.to)}
+      </div>
+    </InfoCard>
   );
 }
