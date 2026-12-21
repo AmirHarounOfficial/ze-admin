@@ -6,6 +6,7 @@ import type {
   RefundRow, RefundStatus, StatusGroup, VerticalKey, AppModule, Banner, ChatMessage, CustomerChat, Review, ReviewSource,
   ReviewStats, SupportStats, SupportTicket, TicketDetail, TicketStatus, TranslationEntry, TranslationPage, CustomerDetail, CustomerSummary, LoginResult, OverviewSummary, Paginated,
   ProviderDetail, ProviderDocument, ProviderStats, ProviderStatus, ProviderSummary, TrendPoint, WalletTransaction,
+  HandymanDetail, HandymanStats, HandymanSummary, ServiceBooking, ServiceModuleKey, ServiceModulePeriod, ServiceModuleStats,
 } from "./types";
 
 type Data<T> = { data: T };
@@ -205,4 +206,40 @@ export const contentApi = {
     api<TranslationPage>("/content/translations", { query: { ...params } }),
   updateTranslation: (body: { group: string; key: string; en: string; ar: string }) =>
     api<Data<TranslationEntry>>("/content/translations", { method: "PUT", body }).then(r => r.data),
+};
+
+// ── Service modules & handymen ──────────────────────────────────────────
+export interface ServiceBookingListParams {
+  status_group?: StatusGroup;
+  status?: string;
+  search?: string;
+  from?: string;
+  to?: string;
+  sort?: "newest" | "oldest";
+  page?: number;
+  per_page?: number;
+}
+
+export const serviceModulesApi = {
+  stats: (module: ServiceModuleKey, period: ServiceModulePeriod) =>
+    api<Data<ServiceModuleStats>>(`/service-modules/${module}/stats`, { query: { period } }).then(r => r.data),
+  bookings: (module: ServiceModuleKey, params: ServiceBookingListParams) =>
+    api<Paginated<ServiceBooking>>(`/service-modules/${module}/bookings`, { query: { ...params } }),
+};
+
+export interface HandymanListParams {
+  status?: ProviderStatus;
+  company_id?: number;
+  search?: string;
+  sort?: "newest" | "oldest" | "name";
+  page?: number;
+  per_page?: number;
+}
+
+export const handymenApi = {
+  list: (params: HandymanListParams) => api<Paginated<HandymanSummary>>("/handymen", { query: { ...params } }),
+  stats: () => api<Data<HandymanStats>>("/handymen/stats").then(r => r.data),
+  get: (id: number | string) => api<Data<HandymanDetail>>(`/handymen/${id}`).then(r => r.data),
+  jobs: (id: number | string, params: Pick<ServiceBookingListParams, "status_group" | "search" | "page" | "per_page">) =>
+    api<Paginated<ServiceBooking>>(`/handymen/${id}/jobs`, { query: { ...params } }),
 };

@@ -60,6 +60,7 @@ export function StatusBadge({ status }: { status: string }) {
     awaiting_customer: { bg: C.blueLight,   text: C.blueMid,   label: "Awaiting customer" },
     closed:            { bg: "#F1F5F9",     text: C.textSecondary, label: "Closed" },
     hidden:            { bg: "#F1F5F9",     text: C.textSecondary, label: "Hidden" },
+    inactive:          { bg: "#F1F5F9",     text: C.textSecondary, label: "Inactive" },
   };
   const s = map[status] ?? { bg: "#F1F5F9", text: C.textSecondary, label: status };
   return (

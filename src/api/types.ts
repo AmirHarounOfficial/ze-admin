@@ -480,3 +480,87 @@ export interface TranslationPage {
     groups: string[];
   };
 }
+
+// ── Service modules & handymen (phase 4) ────────────────────────────────
+export type ServiceModuleKey = "home" | "car";
+export type ServiceModulePeriod = "7d" | "30d" | "90d" | "365d" | "all";
+
+/** Counts shared by the module "top" lists. */
+export interface ModuleRanked { bookings: number; completed: number; cancelled: number; gmv: number }
+
+export interface ServiceModuleStats {
+  module: { id: number; key: ServiceModuleKey; name: Localized | null; is_active: boolean };
+  period: { key: ServiceModulePeriod; from: string | null; to: string };
+  currency: string;
+  totals: {
+    bookings: Metric;
+    gmv: Metric;
+    active: number;
+    completed: number;
+    cancelled: number;
+    completion_rate: number | null;
+    cancellation_rate: number | null;
+    open_now: number;
+    active_providers: number;
+    rating: { average: number | null; count: number };
+  };
+  catalogue: { services_total: number; services_active: number; providers_listing: number; categories: number };
+  pipeline: { status: string; group: StatusGroup; count: number }[];
+  top_categories: (ModuleRanked & { id: number; name: Localized | null })[];
+  top_services: (ModuleRanked & { id: number; title: Localized | string | null; rating: number | null; ratings_count: number })[];
+  top_providers: (ModuleRanked & { id: number; name: string | null; role: string })[];
+  vehicles: { bookings_with_car: number; cars_serviced: number; top_brands: { brand: string; bookings: number }[] } | null;
+}
+
+/** A services-vertical booking with its service, category, handyman and car. */
+export interface ServiceBooking extends LedgerBooking {
+  service: { id: number; title: Localized | string | null } | null;
+  category: { id: number; name: Localized | null } | null;
+  handyman: { id: number; name: string | null } | null;
+  car: { id: number; label: string | null; plate: string | null } | null;
+}
+
+export interface HandymanJobs { total: number; open: number; completed: number; cancelled: number; completion_rate: number | null }
+export interface HandymanArea { id: number; city: string; state: string | null; is_active: boolean; source: "assigned" | "own" }
+
+export interface HandymanSummary {
+  id: number;
+  name: string;
+  phone: string | null;
+  image_url: string | null;
+  status: ProviderStatus;
+  enabled_by_company: boolean;
+  company: { id: number; name: string } | null;
+  designation: Localized | null;
+  created_at: string | null;
+  skills: string[];
+  areas: HandymanArea[];
+  jobs: HandymanJobs;
+  rating: { average: number | null; count: number };
+}
+
+export interface HandymanDetail extends HandymanSummary {
+  email: string | null;
+  years_of_experience: number | null;
+  bio: string | null;
+  city: string | null;
+  available_today: boolean;
+  available_tomorrow: boolean;
+  schedule: { day: string; from: string; to: string }[];
+  completed_value: number;
+  handyman_fees: number | null;
+  last_job_at: string | null;
+  reviews: { id: number; rating: number; review: string | null; booking_id: number; customer: { id: number; name: string } | null; created_at: string | null }[];
+}
+
+export interface HandymanStats {
+  total: number;
+  pending: number;
+  active: number;
+  rejected: number;
+  suspended: number;
+  disabled_by_company: number;
+  with_jobs: number;
+  rating: { average: number | null; count: number };
+  companies: { id: number; name: string; handymen: number }[];
+}
