@@ -1,5 +1,6 @@
 import React from "react";
 import {
+  BadgeCheck, BellRing, FolderTree, LayoutGrid, TicketPercent,
   Receipt, Laptop, LayoutDashboard, Map, Navigation, Users, Building2, ShieldCheck, UserCog, HardHat, Bike,
   Home, Wrench, Car, UtensilsCrossed, Pizza, Package, Truck, CreditCard, Wallet, Calculator,
   Megaphone, FileBarChart2, Ticket, MessageSquare, Star, FileText, Globe, User, Calendar,
@@ -33,6 +34,8 @@ export const PAGE_TITLES: Record<Page, string> = {
   "hrm-employees": "Employees", "hrm-departments": "Departments",
   "hrm-leaves": "Leave Requests", "hrm-settings": "Leave settings",
   "erp-expenses": "Expenses", "erp-suppliers": "Suppliers", "erp-equipment": "Equipment",
+  "catalogue-modules": "Modules", "catalogue-categories": "Categories", "catalogue-services": "Services", "catalogue-plans": "Provider plans",
+  coupons: "Coupons", "push-campaigns": "Push campaigns",
   "my-profile": "My Profile", "account-security": "Account Security",
 };
 
@@ -84,6 +87,12 @@ export const PAGE_URLS: Record<Page, string> = {
   "erp-expenses":       "/erp/expenses",
   "erp-suppliers":      "/erp/suppliers",
   "erp-equipment":      "/erp/equipment",
+  "catalogue-modules":    "/catalogue/modules",
+  "catalogue-categories": "/catalogue/categories",
+  "catalogue-services":   "/catalogue/services",
+  "catalogue-plans":      "/catalogue/plans",
+  coupons:                "/marketing/coupons",
+  "push-campaigns":       "/marketing/campaigns",
   "my-profile":         "/account/profile",
   "account-security":   "/account/security",
 };
@@ -180,6 +189,17 @@ export const NAV_GROUPS: { group: string; items: NavItem[] }[] = [
       { label: "Affiliate Engine",      icon: <Megaphone size={15} />,     page: "financial-affiliates" },
       { label: "Promoters & Marketers", icon: <Megaphone size={15} />,     page: "marketers" },
       { label: "Financial Reports",     icon: <FileBarChart2 size={15} />, page: "reports" },
+    ],
+  },
+  {
+    group: "Catalogue & Marketing",
+    items: [
+      { label: "Modules",        icon: <LayoutGrid size={15} />,  page: "catalogue-modules" },
+      { label: "Categories",     icon: <FolderTree size={15} />,  page: "catalogue-categories" },
+      { label: "Services",       icon: <Wrench size={15} />,      page: "catalogue-services" },
+      { label: "Provider plans", icon: <BadgeCheck size={15} />,  page: "catalogue-plans" },
+      { label: "Coupons",        icon: <TicketPercent size={15} />, page: "coupons" },
+      { label: "Push campaigns", icon: <BellRing size={15} />,    page: "push-campaigns" },
     ],
   },
   {

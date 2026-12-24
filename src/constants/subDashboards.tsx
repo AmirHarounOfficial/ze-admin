@@ -1,6 +1,6 @@
 import React from "react";
 import {
-  Receipt, Laptop, LayoutDashboard, Map, Navigation, Users, Building2, ShieldCheck, UserCog, HardHat, Bike,
+  BadgeCheck, BellRing, FolderTree, LayoutGrid, TicketPercent, Receipt, Laptop, LayoutDashboard, Map, Navigation, Users, Building2, ShieldCheck, UserCog, HardHat, Bike,
   Home, Wrench, Car, UtensilsCrossed, Pizza, Package, Truck, CreditCard, Wallet, Calculator,
   Megaphone, FileBarChart2, Ticket, MessageSquare, Star, FileText, User, Calendar,
   Layers, Settings, KeyRound, Plug, ScrollText, Users2,
@@ -16,6 +16,7 @@ export type SubDashboardId =
   | "finance"
   | "employees"
   | "erp"
+  | "catalogue"
   | "support"
   | "system";
 
@@ -229,6 +230,35 @@ export const SUB_DASHBOARDS: SubDashboardConfig[] = [
     ],
   },
   {
+    id: "catalogue",
+    title: "Catalogue & Marketing",
+    subtitle: "What the apps sell and promote",
+    description: "Modules, categories, services, provider plans, coupons and push campaigns.",
+    icon: <LayoutGrid size={18} />,
+    color: "#7C3AED",
+    bgColor: "rgba(124, 58, 237, 0.12)",
+    defaultPage: "catalogue-services",
+    defaultUrl: "/catalogue/services",
+    groups: [
+      {
+        group: "Catalogue",
+        items: [
+          { label: "Modules",        icon: <LayoutGrid size={15} />, page: "catalogue-modules" },
+          { label: "Categories",     icon: <FolderTree size={15} />, page: "catalogue-categories" },
+          { label: "Services",       icon: <Wrench size={15} />,     page: "catalogue-services" },
+          { label: "Provider plans", icon: <BadgeCheck size={15} />, page: "catalogue-plans" },
+        ],
+      },
+      {
+        group: "Marketing",
+        items: [
+          { label: "Coupons",        icon: <TicketPercent size={15} />, page: "coupons" },
+          { label: "Push campaigns", icon: <BellRing size={15} />,      page: "push-campaigns" },
+        ],
+      },
+    ],
+  },
+  {
     id: "support",
     title: "Support & CMS",
     subtitle: "Helpdesk, Chat & Content Management",
@@ -305,6 +335,10 @@ const PAGE_TO_SUB_DASHBOARD: Record<Page, SubDashboardId> = {
   overview: "overview",
   map: "overview",
   "live-map": "overview",
+  incidents: "overview",
+
+  "bookings-command": "bookings",
+  "bookings-quality": "bookings",
 
   restaurant: "bookings",
   property: "bookings",
@@ -340,6 +374,13 @@ const PAGE_TO_SUB_DASHBOARD: Record<Page, SubDashboardId> = {
   "erp-suppliers": "erp",
   "erp-equipment": "erp",
 
+  "catalogue-modules": "catalogue",
+  "catalogue-categories": "catalogue",
+  "catalogue-services": "catalogue",
+  "catalogue-plans": "catalogue",
+  coupons: "catalogue",
+  "push-campaigns": "catalogue",
+
   support: "support",
   chat: "support",
   "support-command": "support",
@@ -372,6 +413,7 @@ export function getSubDashboardForPath(pathname: string): SubDashboardConfig {
   if (pathname.startsWith("/financial")) return getSubDashboardById("finance");
   if (pathname.startsWith("/hrm")) return getSubDashboardById("employees");
   if (pathname.startsWith("/erp")) return getSubDashboardById("erp");
+  if (pathname.startsWith("/catalogue") || pathname.startsWith("/marketing")) return getSubDashboardById("catalogue");
   if (pathname.startsWith("/support")) return getSubDashboardById("support");
   if (pathname.startsWith("/system") || pathname.startsWith("/account")) return getSubDashboardById("system");
   if (pathname.startsWith("/providers") || pathname.startsWith("/customers") || pathname.startsWith("/staff")) return getSubDashboardById("providers");
