@@ -8,7 +8,9 @@ import { Stat, SearchBar, TableWrapper, Th, Td, Avatar, SkeletonRow } from "@/co
 import { EmptyRow, ErrorBlock, Pager } from "@/components/ui/DataStates";
 import { FilterSelect, RefreshButton } from "@/components/ui/Toolbar";
 import { AuditDrawer, auditSubjectLink } from "@/components/system/AuditDrawer";
+import { ExportButton } from "@/components/ui/ExportButton";
 import { systemApi } from "@/api/endpoints";
+import { auditCsv } from "@/api/exports";
 import { actionLabel } from "@/api/permissions";
 import { ago, dateTime, num } from "@/api/format";
 import { useDebounced } from "@/api/useDebounced";
@@ -89,6 +91,7 @@ export function AuditPage() {
           </button>
         )}
         <RefreshButton busy={list.isFetching} onClick={() => { list.refetch(); meta.refetch(); }} />
+        <ExportButton sheet={auditCsv} load={paging => systemApi.audit({ ...params, ...paging })} />
       </div>
 
       {list.isError ? <ErrorBlock error={list.error} onRetry={() => list.refetch()} /> : (

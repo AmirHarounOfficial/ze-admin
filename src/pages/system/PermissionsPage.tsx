@@ -250,7 +250,7 @@ function AdminConfirmDialog({ kind, admin, lastSuper, onClose, onDone }: {
   const deactivating = kind === "status" && admin.is_active;
   const blocked = lastSuper && (kind === "delete" || deactivating);
   const m = useMutation({
-    mutationFn: () => kind === "delete" ? systemApi.deleteAdmin(admin.id) : systemApi.setAdminActive(admin.id, !admin.is_active),
+    mutationFn: (): Promise<unknown> => kind === "delete" ? systemApi.deleteAdmin(admin.id) : systemApi.setAdminActive(admin.id, !admin.is_active),
     onSuccess: () => {
       onDone(kind === "delete" ? t("Admin account deleted.") : admin.is_active ? t("Admin account deactivated.") : t("Admin account activated."));
       onClose();

@@ -8,7 +8,9 @@ import { t } from "@/i18n";
 import { KPICard, SectionHeader, SearchBar, StatusBadge, TableWrapper, Th, Td, SkeletonRow, ModuleTag } from "@/components/ui/CommonUI";
 import { EmptyRow, ErrorBlock, LoadingBlock, Pager } from "@/components/ui/DataStates";
 import { CountTabs, FilterSelect, PeriodSwitch, RefreshButton } from "@/components/ui/Toolbar";
+import { ExportButton } from "@/components/ui/ExportButton";
 import { bookingsApi, BookingListParams, BookingsPeriod } from "@/api/endpoints";
+import { bookingsCsv } from "@/api/exports";
 import { useDebounced } from "@/api/useDebounced";
 import { codeLabel, dateTime, money, num, trendOf, verticalLabel, VERTICAL_COLORS } from "@/api/format";
 import type { BookingStatsVertical, StatusGroup, VerticalKey } from "@/api/types";
@@ -91,6 +93,7 @@ function BookingsTable() {
     <div className="space-y-3">
       <div className="flex items-center gap-3 flex-wrap">
         <SearchBar placeholder={t("Search by reference, customer, phone, provider…")} value={search} onChange={v => { setSearch(v); reset(); }} />
+        <ExportButton sheet={bookingsCsv} load={paging => bookingsApi.list({ ...params, ...paging })} />
         <FilterSelect label="Vertical" value={vertical} onChange={v => { setVertical(v); reset(); }}
           options={[{ value: "all", label: "All verticals" }, ...VERTICALS.map(v => ({ value: v, label: verticalLabelKey(v) }))]} />
         <FilterSelect label="Status" value={group} onChange={v => { setGroup(v); reset(); }}

@@ -7,7 +7,9 @@ import { t } from "@/i18n";
 import { SearchBar, TableWrapper, Th, Td, SkeletonRow, StatusBadge, Avatar } from "@/components/ui/CommonUI";
 import { EmptyRow, ErrorBlock, Pager } from "@/components/ui/DataStates";
 import { FilterSelect } from "@/components/ui/Toolbar";
+import { ExportButton } from "@/components/ui/ExportButton";
 import { customersApi, CustomerListParams } from "@/api/endpoints";
+import { customersCsv } from "@/api/exports";
 import { useDebounced } from "@/api/useDebounced";
 import { date, money, num } from "@/api/format";
 
@@ -40,6 +42,7 @@ export function CustomersPage() {
           <option value="oldest">{t("Oldest first")}</option>
           <option value="name">{t("Name (A–Z)")}</option>
         </select>
+        <ExportButton sheet={customersCsv} load={paging => customersApi.list({ ...params, ...paging })} />
       </div>
 
       {list.isError ? <ErrorBlock error={list.error} onRetry={() => list.refetch()} /> : (

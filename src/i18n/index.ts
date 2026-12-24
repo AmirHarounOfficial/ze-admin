@@ -4415,6 +4415,29 @@ export const AR: Record<string, string> = {
   "seconds — enter it now.": "ثانية، أدخله الآن.",
   "Verifying…": "جارٍ التحقق…",
   "Lost access to your authenticator?": "فقدت تطبيق المصادقة؟",
+
+  // Floor plans and downloads
+  "Arrange tables in restaurant floor plans": "ترتيب الطاولات في مخططات صالات المطاعم",
+  "Changed a restaurant floor plan": "عدّل مخطط صالة مطعم",
+  "Floor plan saved.": "تم حفظ مخطط الصالة.",
+  "Floor plan": "مخطط الصالة",
+  "Tables without a saved place are lined up at the top.": "الطاولات التي لم يُحفظ مكانها مصفوفة في الأعلى.",
+  "Turn": "تدوير",
+  "Drag a table to move it.": "اسحب الطاولة لتحريكها.",
+  "Undo changes": "تراجع عن التغييرات",
+  "Save floor plan": "حفظ المخطط",
+  "Dashed tables can't be booked.": "الطاولات ذات الإطار المتقطع لا يمكن حجزها.",
+  "This hall does not exist.": "هذه الصالة غير موجودة.",
+  "A table was removed or moved to another hall. Reload the page.": "حُذفت طاولة أو نُقلت إلى صالة أخرى. أعد تحميل الصفحة.",
+  "Download CSV": "تنزيل CSV",
+  "There is nothing to download.": "لا يوجد ما يمكن تنزيله.",
+  "The file has the first": "يحتوي الملف على أول",
+  "rows. Filter the list to get the rest.": "صف. صفِّ القائمة للحصول على الباقي.",
+  "Downloaded rows:": "الصفوف التي تم تنزيلها:",
+  "The download failed. Try again.": "فشل التنزيل. حاول مرة أخرى.",
+
+  // Refund warning
+  "No payment was found for this booking, only a “paid” mark that the app can set. Make sure the money arrived before you cancel.": "لم نجد عملية دفع لهذا الحجز، بل علامة «مدفوع» فقط ويمكن للتطبيق وضعها. تأكد من وصول المبلغ قبل الإلغاء.",
 };
 
 export function t(key: string): string {

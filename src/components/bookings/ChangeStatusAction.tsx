@@ -160,7 +160,12 @@ function RefundLine({ refund, customerId }: { refund: BookingStatusRefund | null
   if (refund.credit) {
     return (
       <div className="flex items-start gap-1.5 font-semibold" style={{ color: C.green }}>
-        {icon}<span><span className="font-mono">{money(refund.amount, refund.currency)}</span> {t("will be credited to the customer's wallet.")}</span>
+        {icon}<span><span className="font-mono">{money(refund.amount, refund.currency)}</span> {t("will be credited to the customer's wallet.")}
+          {/* No wallet payment behind it: "paid" is only a mark, and the customer app can set it. */}
+          {refund.basis === "price" && (
+            <span className="block mt-1" style={{ color: C.orange }}>{t("No payment was found for this booking, only a “paid” mark that the app can set. Make sure the money arrived before you cancel.")}</span>
+          )}
+        </span>
       </div>
     );
   }

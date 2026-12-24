@@ -10,7 +10,9 @@ import { t } from "@/i18n";
 import { Avatar, OutlineBtn, SearchBar, SkeletonRow, Stat, StatusBadge, TableWrapper, Td, Th } from "@/components/ui/CommonUI";
 import { EmptyRow, ErrorBlock, Pager } from "@/components/ui/DataStates";
 import { CountTabs, FilterSelect, RefreshButton } from "@/components/ui/Toolbar";
+import { ExportButton } from "@/components/ui/ExportButton";
 import { marketersApi, type MarketerListParams } from "@/api/endpoints";
+import { marketersCsv } from "@/api/exports";
 import { useDebounced } from "@/api/useDebounced";
 import { ago, date, money, num } from "@/api/format";
 import type { MarketerParty, MarketerStatus, MarketerType } from "@/api/types";
@@ -68,6 +70,7 @@ export function MarketersPage() {
           { value: "subscribers", label: "Most subscribers" }, { value: "earned", label: "Most earned" }, { value: "available", label: "Highest balance" },
         ]} />
         <SearchBar placeholder={t("Search by code, InstaPay, name, phone or email…")} value={search} onChange={v => { setSearch(v); setPage(1); }} />
+        <ExportButton sheet={marketersCsv} load={paging => marketersApi.list({ ...params, ...paging })} />
         <RefreshButton busy={list.isFetching} onClick={() => { list.refetch(); stats.refetch(); }} />
         <OutlineBtn small onClick={() => navigate("/financial/payouts?tab=marketers")}>
           <ExternalLink size={12} />{t("Withdrawal queue")}{s && s.profit.requested_count > 0 ? ` (${num(s.profit.requested_count)})` : ""}

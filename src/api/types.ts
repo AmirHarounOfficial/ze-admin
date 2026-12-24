@@ -19,6 +19,7 @@ export type Permission =
   | "dashboard.providers.manage"
   | "dashboard.bookings.view"
   | "dashboard.bookings.status.manage"
+  | "dashboard.bookings.floor_plans.manage"
   | "dashboard.finance.view"
   | "dashboard.finance.refunds.manage"
   | "dashboard.finance.payouts.manage"
@@ -872,9 +873,13 @@ export interface RestaurantSummary extends RestaurantRef {
   created_at: string | null;
 }
 
+export interface TablePosition { x: number; y: number; width: number; height: number; rotation: number }
+
 export interface RestaurantTable {
   id: number; code: string; capacity: number; min_guests: number | null; max_guests: number | null;
   shape: string | null; is_bookable: boolean; is_active: boolean;
+  /** Null until someone places it on the floor plan. */
+  position: TablePosition | null;
 }
 
 export interface RestaurantDetail extends RestaurantSummary {
@@ -886,6 +891,7 @@ export interface RestaurantDetail extends RestaurantSummary {
   halls: {
     id: number; name: string; type: Localized | string | null; is_active: boolean; layout_status: string | null;
     floor: number | null; default_duration_min: number | null; buffer_min: number | null; image_url: string | null;
+    canvas: { width: number; height: number };
     tables: RestaurantTable[];
   }[];
   /** Stored per provider: shared by all restaurants of the same provider. */

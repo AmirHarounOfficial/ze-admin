@@ -9,7 +9,9 @@ import { Stat, SearchBar, TableWrapper, Th, Td, StatusBadge, SkeletonRow, Module
 import { EmptyRow, ErrorBlock, Pager } from "@/components/ui/DataStates";
 import { CountTabs, FilterSelect } from "@/components/ui/Toolbar";
 import { ActionChip, DecisionCopy, useDecision } from "@/components/ui/DecisionDialog";
+import { ExportButton } from "@/components/ui/ExportButton";
 import { financeApi, PaymentListParams } from "@/api/endpoints";
+import { transactionsCsv, refundsCsv } from "@/api/exports";
 import { useAuth } from "@/api/useAuth";
 import { useDebounced } from "@/api/useDebounced";
 import { codeLabel, dateTime, money, num, verticalLabel } from "@/api/format";
@@ -62,6 +64,7 @@ function PaymentsTable() {
     <div className="space-y-3">
       <div className="flex items-center gap-3 flex-wrap">
         <SearchBar placeholder={t("Search by reference, customer, provider, gateway ref…")} value={search} onChange={v => { setSearch(v); setPage(1); }} />
+        <ExportButton sheet={transactionsCsv} load={paging => financeApi.transactions({ ...params, ...paging })} />
         <FilterSelect label="Vertical" value={source} onChange={v => { setSource(v); setPage(1); }} options={[
           { value: "all", label: "All verticals" }, { value: "services", label: "Services" },
           { value: "property", label: "Property Rentals" }, { value: "parcel", label: "Parcel Delivery" },
@@ -145,6 +148,7 @@ function RefundsTable() {
           { key: "rejected", label: "Rejected" }, { key: "all", label: "All" },
         ]} />
         <SearchBar placeholder={t("Search by customer, phone, booking…")} value={search} onChange={v => { setSearch(v); setPage(1); }} />
+        <ExportButton sheet={refundsCsv} load={paging => financeApi.refunds({ ...params, ...paging })} />
       </div>
 
       {list.isError ? <ErrorBlock error={list.error} onRetry={() => list.refetch()} /> : (
