@@ -3,7 +3,7 @@ import { useNavigate, useSearchParams } from "react-router";
 import { Shield, AlertCircle, RefreshCw, CheckCircle2, ChevronLeft, Globe } from "lucide-react";
 import { C, _lang, setLang, applyTheme } from "@/theme";
 import { t } from "@/i18n";
-import { authApi } from "@/api/endpoints";
+import { authApi, type TwoFactorProof } from "@/api/endpoints";
 import { ApiError } from "@/api/client";
 import { session } from "@/api/session";
 import { ImageWithFallback } from "@/app/components/figma/ImageWithFallback";
@@ -92,13 +92,20 @@ export function TwoFactorPage({
 
   function handleVerify() {
     const code = digits.join("");
-    if (code.length < 6) { setError("Enter all 6 digits from your authenticator app."); return; }
-    if (totp <= 2) { setError("Code is about to expire — wait for the next code."); return; }
+    if (code.length < 6) { setError(t("Enter all 6 digits from your authenticator app.")); return; }
+    if (totp <= 2) { setError(t("Code is about to expire — wait for the next code.")); return; }
+    verify({ code }, () => {
+      setDigits(["", "", "", "", "", ""]);
+      inputRefs.current[0]?.focus();
+    });
+  }
+
+  function verify(proof: TwoFactorProof, onRefused: () => void) {
     const pending = session.getChallenge();
     if (!pending) { navigate("/login", { replace: true }); return; }
     setLoading(true);
     setError("");
-    authApi.verifyTwoFactor(pending.token, code)
+    authApi.verifyTwoFactor(pending.token, proof)
       .then(result => {
         if (result.requires_two_factor) throw new Error("Unexpected two-factor response.");
         session.clearChallenge();
@@ -114,15 +121,15 @@ export function TwoFactorPage({
           return;
         }
         setError(err instanceof ApiError ? t(err.message) : t("Something went wrong"));
-        setDigits(["", "", "", "", "", ""]);
-        inputRefs.current[0]?.focus();
+        onRefused();
       })
       .finally(() => setLoading(false));
   }
 
   function handleRecoveryVerify() {
-    // The admin API has no recovery codes yet: a super admin resets 2FA instead.
-    setError(t("Recovery codes are not available yet. Ask a super admin to reset your two-factor authentication."));
+    const recovery_code = recoveryCode.replace(/[^A-Z0-9]/g, "");
+    if (recovery_code.length !== 12) { setError(t("A recovery code has 12 letters and numbers.")); return; }
+    verify({ recovery_code }, () => {});
   }
 
   const allFilled = digits.every(d => d !== "");
@@ -263,10 +270,10 @@ export function TwoFactorPage({
                 </svg>
                 <div>
                   <p className="text-xs font-semibold" style={{ color: totpUrgent ? C.red : C.orange }}>
-                    {totpUrgent ? "Code expiring soon!" : "Code valid for"}
+                    {t(totpUrgent ? "Code expiring soon!" : "Code valid for")}
                   </p>
                   <p className="text-xs mt-0.5" style={{ color: C.textSecondary }}>
-                    {totpUrgent ? "Wait for the next 6-digit code." : `${totp} seconds — enter it now.`}
+                    {totpUrgent ? t("Wait for the next 6-digit code.") : `${totp} ${t("seconds — enter it now.")}`}
                   </p>
                 </div>
               </div>
@@ -309,15 +316,15 @@ export function TwoFactorPage({
                   cursor: allFilled && !loading && !totpUrgent ? "pointer" : "not-allowed",
                 }}>
                 {loading
-                  ? <><RefreshCw size={14} className="animate-spin" /> Verifying…</>
-                  : <><CheckCircle2 size={14} /> Verify & Sign In</>}
+                  ? <><RefreshCw size={14} className="animate-spin" /> {t("Verifying…")}</>
+                  : <><CheckCircle2 size={14} /> {t("Verify & Sign In")}</>}
               </button>
 
               {/* Recovery code link */}
               <div className="text-center mb-6">
                 <button onClick={() => { setShowRecovery(true); setError(""); }}
                   className="text-xs" style={{ color: C.textMuted }}>
-                  Lost access to your authenticator?{" "}
+                  {t("Lost access to your authenticator?")}{" "}
                   <span className="font-semibold" style={{ color: C.gold }}>{t("Use a recovery code")}</span>
                 </button>
               </div>
@@ -356,7 +363,7 @@ export function TwoFactorPage({
                 className="w-full py-3 rounded-xl text-sm font-semibold flex items-center justify-center gap-2 mb-4"
                 style={{ background: C.gold, color: "#fff", boxShadow: `0 4px 14px ${C.gold}44` }}>
                 {loading
-                  ? <><RefreshCw size={14} className="animate-spin" /> Verifying…</>
+                  ? <><RefreshCw size={14} className="animate-spin" /> {t("Verifying…")}</>
                   : <><CheckCircle2 size={14} />{t("Verify with Recovery Code")}</>}
               </button>
 

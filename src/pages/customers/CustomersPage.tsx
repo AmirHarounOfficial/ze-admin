@@ -4,8 +4,9 @@ import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { ChevronRight } from "lucide-react";
 import { C } from "@/theme";
 import { t } from "@/i18n";
-import { SearchBar, TableWrapper, Th, Td, SkeletonRow, Avatar } from "@/components/ui/CommonUI";
+import { SearchBar, TableWrapper, Th, Td, SkeletonRow, StatusBadge, Avatar } from "@/components/ui/CommonUI";
 import { EmptyRow, ErrorBlock, Pager } from "@/components/ui/DataStates";
+import { FilterSelect } from "@/components/ui/Toolbar";
 import { customersApi, CustomerListParams } from "@/api/endpoints";
 import { useDebounced } from "@/api/useDebounced";
 import { date, money, num } from "@/api/format";
@@ -14,10 +15,11 @@ export function CustomersPage() {
   const navigate = useNavigate();
   const [search, setSearch] = useState("");
   const [sort, setSort] = useState<NonNullable<CustomerListParams["sort"]>>("newest");
+  const [status, setStatus] = useState<"all" | NonNullable<CustomerListParams["status"]>>("all");
   const [page, setPage] = useState(1);
   const debouncedSearch = useDebounced(search);
 
-  const params: CustomerListParams = { search: debouncedSearch.trim() || undefined, sort, page, per_page: 20 };
+  const params: CustomerListParams = { search: debouncedSearch.trim() || undefined, status: status === "all" ? undefined : status, sort, page, per_page: 20 };
   const list = useQuery({
     queryKey: ["customers", params],
     queryFn: () => customersApi.list(params),
@@ -29,6 +31,8 @@ export function CustomersPage() {
       <div className="flex items-center gap-3">
         <SearchBar placeholder={t("Search by name, email, phone…")} value={search}
           onChange={v => { setSearch(v); setPage(1); }} />
+        <FilterSelect label="Status" value={status} onChange={v => { setStatus(v as typeof status); setPage(1); }}
+          options={[{ value: "all", label: t("All customers") }, { value: "active", label: t("Active") }, { value: "suspended", label: t("Suspended") }]} />
         <select value={sort} onChange={e => { setSort(e.target.value as typeof sort); setPage(1); }}
           className="px-3 py-2 rounded-lg border text-xs font-medium outline-none"
           style={{ borderColor: C.border, background: C.card, color: C.textPrimary }} aria-label={t("Sort")}>
@@ -58,6 +62,7 @@ export function CustomersPage() {
                         ? <img src={c.image_url} alt="" className="w-6 h-6 rounded-full object-cover" />
                         : <Avatar name={c.name || "?"} size={24} />}
                       <span className="font-medium">{c.name || "—"}</span>
+                      {c.suspended_at && <StatusBadge status="suspended" />}
                     </div>
                   </Td>
                   <Td><span style={{ color: C.textSecondary }}>{c.email ?? "—"}</span></Td>
