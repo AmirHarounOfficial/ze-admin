@@ -12,6 +12,7 @@ export type Page =
   | "reviews" | "banners" | "translations" | "settings" | "permissions" | "audit" | "integrations" | "system-security"
   | "hrm-employees" | "hrm-departments" | "hrm-leaves" | "hrm-settings"
   | "erp-expenses" | "erp-suppliers" | "erp-equipment"
+  | "catalogue-modules" | "catalogue-categories" | "catalogue-services" | "catalogue-plans" | "coupons" | "push-campaigns"
   | "my-profile" | "account-security";
 
 export type NavItem = {

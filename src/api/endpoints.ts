@@ -23,6 +23,7 @@ import type {
   LeaveInput, LeavePreview, LeaveStatus, LeaveTypeCode,
   EquipmentDetail, EquipmentInput, EquipmentPage, EquipmentPlace, EquipmentStatus, EquipmentType, ErpExpense, ErpExpenseInput, ErpOptions, ErpStats, ErpSummary, ErpSupplier, ErpSupplierInput,
   ExpenseCategory, ExpenseFilterStatus,
+  CatalogueModule, CatalogueService, CatalogueServiceDetail, CatalogueServicePage, Category, Coupon, ModuleColour, Plan, PushCampaign, PushCampaignPage,
 } from "./types";
 
 type Data<T> = { data: T };
@@ -578,4 +579,61 @@ export const erpApi = {
   saveEquipment: (id: number | null, body: EquipmentInput) =>
     api<Data<EquipmentDetail>>(id ? `/erp/equipment/${id}` : "/erp/equipment", { method: id ? "PUT" : "POST", body }),
   moveEquipment: (id: number, body: EquipmentPlace & { note: string | null }) => api<Data<EquipmentDetail>>(`/erp/equipment/${id}/move`, { method: "POST", body }),
+};
+
+// ── Catalogue & marketing ───────────────────────────────────────────────
+/** Multipart body: null and undefined are left out, except "" which clears a field. */
+function formOf(values: Record<string, string | number | boolean | File | null | undefined>): FormData {
+  const form = new FormData();
+  Object.entries(values).forEach(([key, value]) => {
+    if (value === null || value === undefined) return;
+    form.append(key, value instanceof File ? value : typeof value === "boolean" ? (value ? "1" : "0") : String(value));
+  });
+  return form;
+}
+
+type WithModules = { meta: { modules: AppModule[] } };
+type ModuleInput = Pick<CatalogueModule, "name_en" | "name_ar" | "is_active"> & Record<ModuleColour, string> & { image: File | null };
+type CategoryInput = { module_id: number; parent_id: number | null; title_en: string; title_ar: string; description_en: string; description_ar: string; image: File | null };
+type ServiceInput = {
+  title_en: string | null; title_ar: string | null; category_id: number; price: string; sale_price: string | null; inspection_price: string | null;
+  is_active: boolean; reason: string;
+};
+type PlanInput = Pick<Plan, "package_type" | "type" | "duration_months" | "points" | "branches_limit" | "staff_limit" | "features">
+  & { name_en: string; name_ar: string; description_en: string | null; description_ar: string | null; price: string };
+
+export const catalogueApi = {
+  modules: () => api<Data<CatalogueModule[]>>("/catalogue/modules").then(r => r.data),
+  saveModule: (id: number, input: ModuleInput) => api<Data<CatalogueModule>>(`/catalogue/modules/${id}`, { method: "POST", body: formOf(input) }),
+
+  categories: () => api<Data<Category[]> & WithModules>("/catalogue/categories"),
+  saveCategory: (id: number | null, input: CategoryInput) =>
+    api<Data<Category>>(id ? `/catalogue/categories/${id}` : "/catalogue/categories", { method: "POST", body: formOf(input) }),
+  setCategoryHidden: (id: number, hidden: boolean) =>
+    api<Data<Category>>(`/catalogue/categories/${id}/${hidden ? "hide" : "restore"}`, { method: "POST" }),
+
+  services: (params: { search?: string; module_id?: string; category_id?: string; status?: CatalogueService["status"]; page?: number }) =>
+    api<CatalogueServicePage>("/catalogue/services", { query: { ...params } }),
+  service: (id: number) => api<Data<CatalogueServiceDetail>>(`/catalogue/services/${id}`).then(r => r.data),
+  saveService: (id: number, body: ServiceInput) => api<Data<CatalogueServiceDetail>>(`/catalogue/services/${id}`, { method: "PUT", body }),
+  setServiceRemoved: (id: number, removed: boolean, reason: string) =>
+    api<Data<CatalogueServiceDetail>>(`/catalogue/services/${id}/${removed ? "remove" : "restore"}`, { method: "POST", body: { reason } }),
+
+  plans: () => api<Data<Plan[]> & { meta: { ready: boolean } }>("/catalogue/plans"),
+  savePlan: (id: number | null, body: PlanInput) => api<Data<Plan>>(id ? `/catalogue/plans/${id}` : "/catalogue/plans", { method: id ? "PUT" : "POST", body }),
+  deletePlan: (id: number) => api<Data<{ deleted: boolean }>>(`/catalogue/plans/${id}`, { method: "DELETE" }),
+};
+
+export const marketingApi = {
+  coupons: () => api<Data<Coupon[]> & WithModules>("/marketing/coupons"),
+  saveCoupon: (id: number | null, body: Pick<Coupon, "code" | "discount_amount" | "module_id" | "is_active">) =>
+    api<Data<Coupon>>(id ? `/marketing/coupons/${id}` : "/marketing/coupons", { method: id ? "PUT" : "POST", body }),
+  deleteCoupon: (id: number) => api<Data<{ deleted: boolean }>>(`/marketing/coupons/${id}`, { method: "DELETE" }),
+
+  campaigns: (page: number) => api<PushCampaignPage>("/marketing/campaigns", { query: { page } }),
+  saveCampaign: (id: number | null, body: Pick<PushCampaign, "title" | "body">) =>
+    api<Data<PushCampaign>>(id ? `/marketing/campaigns/${id}` : "/marketing/campaigns", { method: id ? "PUT" : "POST", body }),
+  deleteCampaign: (id: number) => api<Data<{ deleted: boolean }>>(`/marketing/campaigns/${id}`, { method: "DELETE" }),
+  sendCampaign: (id: number) => api<Data<PushCampaign>>(`/marketing/campaigns/${id}/send`, { method: "POST" }),
+  cancelCampaign: (id: number) => api<Data<PushCampaign>>(`/marketing/campaigns/${id}/cancel`, { method: "POST" }),
 };

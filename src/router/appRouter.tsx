@@ -110,6 +110,12 @@ import { StaffHomePage } from "@/pages/staff/StaffHomePage";
 import { StaffSetupPage } from "@/pages/staff/StaffSetupPage";
 
 // ERP
+import { ModulesPage } from "@/pages/catalogue/ModulesPage";
+import { CategoriesPage } from "@/pages/catalogue/CategoriesPage";
+import { ServicesPage } from "@/pages/catalogue/ServicesPage";
+import { PlansPage } from "@/pages/catalogue/PlansPage";
+import { CouponsPage } from "@/pages/marketing/CouponsPage";
+import { PushCampaignsPage } from "@/pages/marketing/PushCampaignsPage";
 import { ERPExpensesPage } from "@/pages/erp/ERPExpensesPage";
 import { ERPExpenseDetailPage } from "@/pages/erp/ERPExpenseDetailPage";
 import { ERPSuppliersPage } from "@/pages/erp/ERPSuppliersPage";
@@ -246,6 +252,14 @@ export const router = createBrowserRouter([
       { path: "hrm/departments", element: <HRMDepartmentsPage /> },
       { path: "hrm/leaves", element: <HRMLeavesPage /> },
       { path: "hrm/settings", element: <HRMSettingsPage /> },
+
+      // Catalogue & marketing
+      { path: "catalogue/modules", element: <ModulesPage /> },
+      { path: "catalogue/categories", element: <CategoriesPage /> },
+      { path: "catalogue/services", element: <ServicesPage /> },
+      { path: "catalogue/plans", element: <PlansPage /> },
+      { path: "marketing/coupons", element: <CouponsPage /> },
+      { path: "marketing/campaigns", element: <PushCampaignsPage /> },
 
       // ERP (Enterprise Resource Planning)
       { path: "erp/expenses", element: <ERPExpensesPage /> },

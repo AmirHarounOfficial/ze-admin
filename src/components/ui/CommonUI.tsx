@@ -69,6 +69,11 @@ export function StatusBadge({ status }: { status: string }) {
     closed:            { bg: "#F1F5F9",     text: C.textSecondary, label: "Closed" },
     hidden:            { bg: "#F1F5F9",     text: C.textSecondary, label: "Hidden" },
     inactive:          { bg: "#F1F5F9",     text: C.textSecondary, label: "Inactive" },
+    removed:           { bg: C.redLight,    text: C.red,       label: "Removed" },
+    // Push campaigns
+    queued:            { bg: C.orangeLight, text: C.orange,    label: "Waiting to be sent" },
+    sending:           { bg: C.blueLight,   text: C.blueMid,   label: "Sending" },
+    sent:              { bg: C.greenLight,  text: C.greenText, label: "Sent" },
     // Restaurants, food delivery tracking and reservation timelines
     maintenance:       { bg: C.redLight,    text: C.red,       label: "Maintenance" },
     placed:            { bg: C.blueLight,   text: C.blueMid,   label: "Placed" },
@@ -213,7 +218,7 @@ export function PrimaryBtn({ children, onClick, small, danger }: {
 
 export function OutlineBtn({ children, onClick, small }: { children: React.ReactNode; onClick?: (e: React.MouseEvent<HTMLButtonElement>) => void; small?: boolean }) {
   return (
-    <button onClick={onClick}
+    <button type="button" onClick={onClick}
       className={`inline-flex items-center gap-1.5 rounded-lg font-medium border transition-colors hover:bg-gray-50 ${small ? "px-3 py-1.5 text-xs" : "px-4 py-2 text-sm"}`}
       style={{ borderColor: C.border, color: C.textSecondary }}>
       {typeof children === "string" ? t(children) : children}

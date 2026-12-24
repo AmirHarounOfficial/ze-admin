@@ -28,6 +28,8 @@ export type Permission =
   | "dashboard.hr.view"
   | "dashboard.hr.manage"
   | "dashboard.hr.leave.approve" | "dashboard.erp.view" | "dashboard.erp.manage" | "dashboard.erp.approve"
+  | "dashboard.marketing.view" | "dashboard.marketing.coupons.manage" | "dashboard.marketing.push.send"
+  | "dashboard.catalogue.view" | "dashboard.catalogue.manage"
   | "dashboard.support.view"
   | "dashboard.support.reply"
   | "dashboard.support.chats.view"
@@ -1859,4 +1861,101 @@ export interface EquipmentPlace { status: EquipmentStatus; employee_id: number |
 export interface EquipmentInput extends Partial<EquipmentPlace> {
   tag: string; name: string; type: EquipmentType; serial_number: string | null; purchase_date: string | null;
   cost: string | null; expense_reference: string | null; note: string | null;
+}
+
+// ── Catalogue & marketing ───────────────────────────────────────────────
+export type ModuleColour = "primary_color" | "secondary_color" | "primary_two" | "secondary_two" | "dominant_color";
+
+export interface CatalogueModule extends AppModule, Record<ModuleColour, string | null> {
+  image_url: string | null;
+  services_count: number;
+  categories_count: number;
+}
+
+export interface Category {
+  id: number;
+  module_id: number;
+  parent_id: number | null;
+  title_en: string | null;
+  title_ar: string | null;
+  description_en: string | null;
+  description_ar: string | null;
+  image_url: string | null;
+  is_hidden: boolean;
+  services_count: number;
+}
+
+type CatalogueRef = { id: number; en: string | null; ar: string | null };
+
+export interface CatalogueService {
+  id: number;
+  title: Localized | string | null;
+  image_url: string | null;
+  price: number;
+  sale_price: number | null;
+  inspection_price: number | null;
+  status: "live" | "off" | "removed";
+  module: CatalogueRef;
+  category: CatalogueRef;
+  provider: { id: number; name: string | null };
+  created_at: string | null;
+}
+
+export interface CatalogueServiceDetail extends CatalogueService {
+  title_text: Localized;
+  short_description: Localized;
+  long_description: Localized;
+  bookings_count: number;
+}
+
+export interface CatalogueServicePage extends Paginated<CatalogueService> {
+  meta: Paginated<CatalogueService>["meta"] & { counts: Record<CatalogueService["status"], number> };
+}
+
+export interface Plan {
+  id: number;
+  name: Localized;
+  description: Localized;
+  price: number;
+  package_type: "individual" | "company";
+  type: "prepaid" | "postpaid";
+  duration_months: number;
+  points: number;
+  branches_limit: number | null;
+  staff_limit: number | null;
+  features: Localized[];
+  subscriptions_count: number;
+}
+
+export interface Coupon {
+  id: number;
+  code: string;
+  discount_amount: number;
+  module_id: number | null;
+  module_name: string | null;
+  is_active: boolean;
+  uses: number;
+  last_used_at: string | null;
+  created_at: string | null;
+}
+
+export interface PushCampaign {
+  id: number;
+  title: string;
+  body: string;
+  status: "draft" | "queued" | "sending" | "sent" | "cancelled" | "failed";
+  recipients: number | null;
+  delivered: number;
+  failed: number;
+  error: string | null;
+  can_send: boolean;
+  created_by: string | null;
+  sent_by: string | null;
+  created_at: string | null;
+  started_at: string | null;
+  finished_at: string | null;
+}
+
+export interface PushCampaignPage extends Paginated<PushCampaign> {
+  meta: Paginated<PushCampaign>["meta"] & { reach: number; ready: boolean };
 }
