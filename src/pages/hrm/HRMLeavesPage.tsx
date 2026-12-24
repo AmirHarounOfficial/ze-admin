@@ -1,65 +1,63 @@
+// Leave requests: decide them, record leave, and look back. Rules live in the backend (docs/HRM.md there).
 import React, { useState } from "react";
 import { useOutletContext } from "react-router";
+import { useQuery } from "@tanstack/react-query";
+import { Lock, Plus } from "lucide-react";
 import { C } from "@/theme";
 import { t } from "@/i18n";
 import { RootCtx } from "@/types";
-import { Stat, Tabs, TableWrapper, Th, Td, Avatar, StatusBadge } from "@/components/ui/CommonUI";
+import { PrimaryBtn, SearchBar, Stat } from "@/components/ui/CommonUI";
+import { CountTabs, FilterSelect } from "@/components/ui/Toolbar";
+import { LeaveTable, RecordLeaveDialog } from "@/components/hr/leave";
+import { LEAVE_TYPES, LEAVE_TYPE_LABELS } from "@/components/hr/shared";
+import { UnconfirmedNotice } from "@/pages/hrm/HRMSettingsPage";
+import { hrApi } from "@/api/endpoints";
+import { useAuth } from "@/api/useAuth";
+import { useDebounced } from "@/api/useDebounced";
+import type { LeaveStatus, LeaveTypeCode } from "@/api/types";
 
-const leaveRequests = [
-  { id: "LV-101", emp: "Dina Hassan",   dept: "Marketing",       type: "Annual",   from: "Jul 10", to: "Jul 20", days: 10, status: "approved",  reason: "Family vacation" },
-  { id: "LV-102", emp: "Karim Adel",    dept: "Engineering",     type: "Sick",     from: "Jul 14", to: "Jul 15", days: 2,  status: "pending",   reason: "Medical appointment" },
-  { id: "LV-103", emp: "Tarek Salah",   dept: "Operations",      type: "Annual",   from: "Jul 20", to: "Jul 25", days: 5,  status: "pending",   reason: "Personal travel" },
-  { id: "LV-104", emp: "Hana Mostafa",  dept: "Engineering",     type: "Unpaid",   from: "Aug 01", to: "Aug 07", days: 7,  status: "rejected",  reason: "Extended break" },
-  { id: "LV-105", emp: "Nada Ramadan",  dept: "Finance",         type: "Emergency",from: "Jul 09", to: "Jul 09", days: 1,  status: "approved",  reason: "Family emergency" },
-];
+type Tab = LeaveStatus | "all";
 
 export function HRMLeavesPage() {
   const { showToast } = useOutletContext<RootCtx>();
-  const [statuses, setStatuses] = useState<Record<string, string>>({});
-  const [tab, setTab] = useState("All");
-
-  function getStatus(l: typeof leaveRequests[0]) { return statuses[l.id] ?? l.status; }
-
-  const filtered = leaveRequests.filter(l => tab === "All" ? true : getStatus(l) === tab.toLowerCase());
+  const canDecide = useAuth().can("dashboard.hr.leave.approve");
+  const [tab, setTab] = useState<Tab>("pending");
+  const [type, setType] = useState<LeaveTypeCode | "">("");
+  const [search, setSearch] = useState("");
+  const [page, setPage] = useState(1);
+  const [recording, setRecording] = useState(false);
+  const term = useDebounced(search);
+  const stats = useQuery({ queryKey: ["hr", "stats"], queryFn: hrApi.stats });
+  const reset = <V,>(set: (v: V) => void) => (v: V) => { set(v); setPage(1); };
 
   return (
     <div className="space-y-4">
-      <div className="grid grid-cols-4 gap-4">
-        <Stat label={t("Pending Approvals")} value={leaveRequests.filter(l => (statuses[l.id] ?? l.status) === "pending").length}  color={C.orange} />
-        <Stat label={t("Approved")}          value={leaveRequests.filter(l => (statuses[l.id] ?? l.status) === "approved").length} color={C.green}  />
-        <Stat label={t("Rejected")}          value={leaveRequests.filter(l => (statuses[l.id] ?? l.status) === "rejected").length} color={C.red}    />
-        <Stat label={t("Days Off This Month")} value="31" />
+      <UnconfirmedNotice />
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+        <Stat label="Waiting for a decision" value={stats.data?.pending ?? "—"} color={C.orange} />
+        <Stat label="On leave today" value={stats.data?.on_leave_today ?? "—"} />
+        <Stat label="Employees" value={stats.data?.employees ?? "—"} />
       </div>
-      <Tabs tabs={["All", "Pending", "Approved", "Rejected"]} active={tab} onChange={setTab} />
-      <TableWrapper>
-        <thead><tr><Th>{t("ID")}</Th><Th>{t("Employee")}</Th><Th>{t("Department")}</Th><Th>{t("Type")}</Th><Th>{t("Period")}</Th><Th>{t("Days")}</Th><Th>{t("Status")}</Th><Th>{t("Actions")}</Th></tr></thead>
-        <tbody>
-          {filtered.map(l => {
-            const st = getStatus(l);
-            return (
-              <tr key={l.id} className="hover:bg-slate-50/60 transition-colors">
-                <Td mono>{l.id}</Td>
-                <Td><div className="flex items-center gap-2"><Avatar name={l.emp} size={26} />{l.emp}</div></Td>
-                <Td><span className="text-xs" style={{ color: C.textSecondary }}>{l.dept}</span></Td>
-                <Td><span className="text-xs px-2 py-0.5 rounded" style={{ background: C.blueLight, color: C.blueMid }}>{l.type}</span></Td>
-                <Td><span className="text-xs" style={{ color: C.textSecondary }}>{l.from} → {l.to}</span></Td>
-                <Td mono>{l.days}d</Td>
-                <Td><StatusBadge status={st} /></Td>
-                <Td>
-                  {st === "pending" ? (
-                    <div className="flex gap-1">
-                      <button className="text-xs px-2 py-1 rounded font-medium" style={{ background: C.greenLight, color: C.green }}
-                        onClick={() => { setStatuses(s => ({ ...s, [l.id]: "approved" })); showToast(`Leave approved for ${l.emp}.`); }}>{t("Approve")}</button>
-                      <button className="text-xs px-2 py-1 rounded font-medium" style={{ background: C.redLight, color: C.red }}
-                        onClick={() => { setStatuses(s => ({ ...s, [l.id]: "rejected" })); showToast(`Leave rejected for ${l.emp}.`); }}>{t("Reject")}</button>
-                    </div>
-                  ) : <span className="text-xs" style={{ color: C.textMuted }}>—</span>}
-                </Td>
-              </tr>
-            );
-          })}
-        </tbody>
-      </TableWrapper>
+      <div className="flex items-center gap-3 flex-wrap">
+        <div className="max-w-full overflow-x-auto">
+          <CountTabs value={tab} onChange={reset(setTab)} tabs={[
+            { key: "pending", label: "Pending", count: stats.data?.pending || null }, { key: "approved", label: "Approved" },
+            { key: "rejected", label: "Rejected" }, { key: "cancelled", label: "Cancelled" }, { key: "all", label: "All" },
+          ]} />
+        </div>
+        <FilterSelect value={type} onChange={reset(setType)} label="Leave type"
+          options={[{ value: "" as const, label: "All leave types" }, ...LEAVE_TYPES.map(c => ({ value: c, label: LEAVE_TYPE_LABELS[c] }))]} />
+        <div className="flex-1 min-w-48"><SearchBar placeholder="Search by employee name or number…" value={search} onChange={reset(setSearch)} /></div>
+        {canDecide && <PrimaryBtn small onClick={() => setRecording(true)}><Plus size={13} /> {t("Record leave")}</PrimaryBtn>}
+      </div>
+      {!canDecide && (
+        <div className="flex items-center gap-2 text-xs px-4 py-3 rounded-xl border" style={{ background: C.bg, borderColor: C.border, color: C.textSecondary }}>
+          <Lock size={14} className="shrink-0" /> {t("You can view leave. Deciding it needs the staff leave permission.")}
+        </div>
+      )}
+      <LeaveTable params={{ status: tab === "all" ? undefined : tab, type: type || undefined, search: term || undefined, page }} onPage={setPage} onDone={showToast}
+        empty={tab === "pending" && !term && !type ? "No requests are waiting for a decision." : undefined} />
+      {recording && <RecordLeaveDialog onClose={() => setRecording(false)} onDone={showToast} />}
     </div>
   );
 }

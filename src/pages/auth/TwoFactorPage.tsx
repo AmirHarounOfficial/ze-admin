@@ -3,6 +3,9 @@ import { useNavigate, useSearchParams } from "react-router";
 import { Shield, AlertCircle, RefreshCw, CheckCircle2, ChevronLeft, Globe } from "lucide-react";
 import { C, _lang, setLang, applyTheme } from "@/theme";
 import { t } from "@/i18n";
+import { authApi, type TwoFactorProof } from "@/api/endpoints";
+import { ApiError } from "@/api/client";
+import { session } from "@/api/session";
 import { ImageWithFallback } from "@/app/components/figma/ImageWithFallback";
 import zeTimeLogo from "@/imports/ZETIME_Logo_Symbol.png";
 
@@ -18,7 +21,13 @@ export function TwoFactorPage({
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const [lang, setLangState] = useState<"en" | "ar">(_lang);
-  const email = initialEmail || searchParams.get("email") || "admin@zetime.io";
+  const challenge = session.getChallenge();
+  const email = initialEmail || challenge?.email || searchParams.get("email") || "";
+
+  // No pending sign-in (e.g. the page was opened directly): start again.
+  useEffect(() => {
+    if (!session.getChallenge()) navigate("/login", { replace: true });
+  }, [navigate]);
   const [digits, setDigits] = useState(["", "", "", "", "", ""]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
@@ -48,14 +57,14 @@ export function TwoFactorPage({
       const now = Math.floor(Date.now() / 1000);
       const remaining = 30 - (now % 30);
       setTotp(remaining);
-      if (remaining === 30) {
+      if (remaining === 30 && !showRecovery) {
         setDigits(["", "", "", "", "", ""]);
         setError("");
         inputRefs.current[0]?.focus();
       }
     }, 1000);
     return () => clearInterval(t);
-  }, []);
+  }, [showRecovery]);
 
   function handleDigit(i: number, val: string) {
     const v = val.replace(/\D/g, "").slice(-1);
@@ -83,32 +92,44 @@ export function TwoFactorPage({
 
   function handleVerify() {
     const code = digits.join("");
-    if (code.length < 6) { setError("Enter all 6 digits from your authenticator app."); return; }
-    if (totp <= 2) { setError("Code is about to expire — wait for the next code."); return; }
+    if (code.length < 6) { setError(t("Enter all 6 digits from your authenticator app.")); return; }
+    if (totp <= 2) { setError(t("Code is about to expire — wait for the next code.")); return; }
+    verify({ code }, () => {
+      setDigits(["", "", "", "", "", ""]);
+      inputRefs.current[0]?.focus();
+    });
+  }
+
+  function verify(proof: TwoFactorProof, onRefused: () => void) {
+    const pending = session.getChallenge();
+    if (!pending) { navigate("/login", { replace: true }); return; }
     setLoading(true);
     setError("");
-    setTimeout(() => {
-      setLoading(false);
-      try {
-        localStorage.setItem("zetime_auth", "true");
-      } catch {}
-      if (onSuccess) onSuccess();
-      else navigate("/overview", { replace: true });
-    }, 1100);
+    authApi.verifyTwoFactor(pending.token, proof)
+      .then(result => {
+        if (result.requires_two_factor) throw new Error("Unexpected two-factor response.");
+        session.clearChallenge();
+        session.setToken(result.access_token);
+        session.setAdmin(result.admin);
+        if (onSuccess) onSuccess();
+        else navigate("/overview", { replace: true });
+      })
+      .catch(err => {
+        if (err instanceof ApiError && err.code === "challenge_expired") {
+          session.clearChallenge();
+          navigate("/login", { replace: true });
+          return;
+        }
+        setError(err instanceof ApiError ? t(err.message) : t("Something went wrong"));
+        onRefused();
+      })
+      .finally(() => setLoading(false));
   }
 
   function handleRecoveryVerify() {
-    if (recoveryCode.trim().length < 8) { setError("Enter a valid recovery code."); return; }
-    setLoading(true);
-    setError("");
-    setTimeout(() => {
-      setLoading(false);
-      try {
-        localStorage.setItem("zetime_auth", "true");
-      } catch {}
-      if (onSuccess) onSuccess();
-      else navigate("/overview", { replace: true });
-    }, 1100);
+    const recovery_code = recoveryCode.replace(/[^A-Z0-9]/g, "");
+    if (recovery_code.length !== 12) { setError(t("A recovery code has 12 letters and numbers.")); return; }
+    verify({ recovery_code }, () => {});
   }
 
   const allFilled = digits.every(d => d !== "");
@@ -227,7 +248,7 @@ export function TwoFactorPage({
                     <p className="text-xs mt-0.5" style={{ color: C.textSecondary }}>Google Authenticator · TOTP</p>
                   </div>
                 </div>
-                <p className="text-sm" style={{ color: C.textSecondary }}>{t("Open")}<span className="font-semibold" style={{ color: C.textPrimary }}>{t("Google Authenticator")}</span>{t("and enter the 6-digit code for")}<span className="font-semibold" style={{ color: C.textPrimary }}>{t("ZeTime Admin")}</span>.
+                <p className="text-sm" style={{ color: C.textSecondary }}>{lang === "ar" ? "افتح تطبيق " : "Open "}<span className="font-semibold" style={{ color: C.textPrimary }}>{t("Google Authenticator")}</span>{t("and enter the 6-digit code for")}<span className="font-semibold" style={{ color: C.textPrimary }}>{t("ZeTime Admin")}</span>.
                 </p>
               </div>
 
@@ -249,10 +270,10 @@ export function TwoFactorPage({
                 </svg>
                 <div>
                   <p className="text-xs font-semibold" style={{ color: totpUrgent ? C.red : C.orange }}>
-                    {totpUrgent ? "Code expiring soon!" : "Code valid for"}
+                    {t(totpUrgent ? "Code expiring soon!" : "Code valid for")}
                   </p>
                   <p className="text-xs mt-0.5" style={{ color: C.textSecondary }}>
-                    {totpUrgent ? "Wait for the next 6-digit code." : `${totp} seconds — enter it now.`}
+                    {totpUrgent ? t("Wait for the next 6-digit code.") : `${totp} ${t("seconds — enter it now.")}`}
                   </p>
                 </div>
               </div>
@@ -295,15 +316,15 @@ export function TwoFactorPage({
                   cursor: allFilled && !loading && !totpUrgent ? "pointer" : "not-allowed",
                 }}>
                 {loading
-                  ? <><RefreshCw size={14} className="animate-spin" /> Verifying…</>
-                  : <><CheckCircle2 size={14} /> Verify & Sign In</>}
+                  ? <><RefreshCw size={14} className="animate-spin" /> {t("Verifying…")}</>
+                  : <><CheckCircle2 size={14} /> {t("Verify & Sign In")}</>}
               </button>
 
               {/* Recovery code link */}
               <div className="text-center mb-6">
                 <button onClick={() => { setShowRecovery(true); setError(""); }}
                   className="text-xs" style={{ color: C.textMuted }}>
-                  Lost access to your authenticator?{" "}
+                  {t("Lost access to your authenticator?")}{" "}
                   <span className="font-semibold" style={{ color: C.gold }}>{t("Use a recovery code")}</span>
                 </button>
               </div>
@@ -342,7 +363,7 @@ export function TwoFactorPage({
                 className="w-full py-3 rounded-xl text-sm font-semibold flex items-center justify-center gap-2 mb-4"
                 style={{ background: C.gold, color: "#fff", boxShadow: `0 4px 14px ${C.gold}44` }}>
                 {loading
-                  ? <><RefreshCw size={14} className="animate-spin" /> Verifying…</>
+                  ? <><RefreshCw size={14} className="animate-spin" /> {t("Verifying…")}</>
                   : <><CheckCircle2 size={14} />{t("Verify with Recovery Code")}</>}
               </button>
 

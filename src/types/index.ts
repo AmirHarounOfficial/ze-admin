@@ -10,9 +10,9 @@ export type Page =
   | "financial-treasury" | "financial-affiliates"
   | "support" | "chat" | "support-command" | "support-feedback"
   | "reviews" | "banners" | "translations" | "settings" | "permissions" | "audit" | "integrations" | "system-security"
-  | "hrm-employees" | "hrm-departments" | "hrm-leaves" | "hrm-payroll"
-  | "hrm-performance" | "hrm-attendance"
-  | "erp-dashboard" | "erp-budget" | "erp-vendors" | "erp-assets" | "erp-procurement" | "erp-lifecycle"
+  | "hrm-employees" | "hrm-departments" | "hrm-leaves" | "hrm-settings"
+  | "erp-expenses" | "erp-suppliers" | "erp-equipment"
+  | "catalogue-modules" | "catalogue-categories" | "catalogue-services" | "catalogue-plans" | "coupons" | "push-campaigns"
   | "my-profile" | "account-security";
 
 export type NavItem = {

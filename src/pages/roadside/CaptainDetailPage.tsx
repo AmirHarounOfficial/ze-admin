@@ -1,73 +1,121 @@
-import React from "react";
-import { useParams, useOutletContext } from "react-router";
-import { Lock, Truck, Timer, Star, CheckCircle2 } from "lucide-react";
+// One roadside captain: switch-on state, the Street Assistant services they list and their roadside jobs.
+import React, { useState } from "react";
+import { Navigate, useNavigate, useParams } from "react-router";
+import { useQuery } from "@tanstack/react-query";
+import { CheckCircle2, DollarSign, ExternalLink, Package, Star } from "lucide-react";
 import { C } from "@/theme";
 import { t } from "@/i18n";
-import { RootCtx } from "@/types";
-import {
-  BackBtn, Avatar, DetailHeader, OutlineBtn, KPICard, InfoCard, InfoRow, ModuleTag, TableWrapper, Th, Td, StarRating
-} from "@/components/ui/CommonUI";
+import { Avatar, BackBtn, InfoCard, InfoRow, KPICard, OutlineBtn, StatusBadge } from "@/components/ui/CommonUI";
+import { ErrorBlock, LoadingBlock } from "@/components/ui/DataStates";
+import { CountTabs } from "@/components/ui/Toolbar";
+import { ServiceBookingsTable } from "@/components/service-modules/ServiceBookingsTable";
+import { roadsideApi, serviceModulesApi } from "@/api/endpoints";
+import { ago, date, localized, money, num } from "@/api/format";
+
+const BACK = "/operations/roadside/captains";
+type Tab = "Overview" | "Jobs";
 
 export function CaptainDetailPage() {
-  const { id = "C-42" } = useParams();
-  const { showToast } = useOutletContext<RootCtx>();
+  const { id = "" } = useParams();
+  const navigate = useNavigate();
+  const [tab, setTab] = useState<Tab>("Overview");
+  const valid = /^\d+$/.test(id);
+  const q = useQuery({ queryKey: ["roadside", "captain", id], queryFn: () => roadsideApi.captain(id), enabled: valid });
 
-  const captainData: Record<string, { name: string; provider: string; zone: string; specs: string[]; rating: number; incidents: number; avgResponse: string; sla: number }> = {
-    "C-42": { name: "Mostafa Saad",  provider: "QuickTow",    zone: "Ring Road", specs: ["Towing", "Fuel"],           rating: 4.3, incidents: 4, avgResponse: "41 sec", sla: 87 },
-    "C-38": { name: "Tarek Youssef", provider: "QuickTow",    zone: "Maadi",     specs: ["Fuel", "Battery"],          rating: 4.5, incidents: 3, avgResponse: "38 sec", sla: 92 },
-    "C-21": { name: "Hassan Emad",   provider: "CairoAssist", zone: "New Cairo", specs: ["Unlocking", "Diagnostics"], rating: 4.8, incidents: 5, avgResponse: "34 sec", sla: 96 },
-    "C-12": { name: "Adel Karim",    provider: "CairoAssist", zone: "Zamalek",   specs: ["Diagnostics", "Towing"],    rating: 4.9, incidents: 6, avgResponse: "31 sec", sla: 98 },
-    "C-19": { name: "Samy Fouad",    provider: "FastRescue",  zone: "Heliopolis",specs: ["Battery", "Unlocking"],     rating: 4.6, incidents: 2, avgResponse: "44 sec", sla: 89 },
-  };
-  const cap = captainData[id] ?? captainData["C-42"];
+  if (!valid) return <Navigate to={BACK} replace />;
+  if (q.isPending) return <LoadingBlock label="Loading captain…" />;
+  if (q.isError) return <div className="space-y-4"><BackBtn to={BACK} /><ErrorBlock error={q.error} onRetry={() => q.refetch()} /></div>;
+
+  const c = q.data;
+  const closed = c.jobs.completed + c.jobs.cancelled;
 
   return (
     <div className="space-y-5">
-      <div className="flex items-center gap-3">
-        <BackBtn to="/operations/roadside" />
-        <div className="flex items-center gap-3 flex-1">
-          <Avatar name={cap.name} size={44} />
-          <DetailHeader title={cap.name} id={`Captain #${id}`} subtitle={`${cap.provider} · ${cap.zone}`} badge="active" />
+      <div className="flex items-start justify-between gap-4 flex-wrap">
+        <div className="flex items-center gap-3">
+          <BackBtn to={BACK} />
+          {c.image_url ? <img src={c.image_url} alt="" className="w-11 h-11 rounded-full object-cover" /> : <Avatar name={c.name} size={44} />}
+          <div>
+            <div className="flex items-center gap-2 flex-wrap">
+              <h1 className="text-lg font-bold" style={{ color: C.textPrimary }} dir="auto">{c.name}</h1>
+              <StatusBadge status={c.status} />
+              <StatusBadge status={c.online ? "online" : "offline"} />
+            </div>
+            <div className="text-xs mt-0.5" style={{ color: C.textMuted }}>
+              <span className="font-mono">#{c.id}</span>
+              {c.company_name && <> · <span dir="auto">{c.company_name}</span></>}
+              {" · "}{t("Joined")} {date(c.created_at)}
+            </div>
+          </div>
         </div>
-        <OutlineBtn small onClick={() => showToast(`Captain ${cap.name} suspended.`)}><Lock size={13} />{t("Suspend")}</OutlineBtn>
+        <OutlineBtn small onClick={() => navigate(`/providers/registry/${c.id}`)}>
+          <ExternalLink size={12} />{t("Provider profile")}
+        </OutlineBtn>
       </div>
 
-      <div className="grid grid-cols-4 gap-4">
-        <KPICard title={t("Incidents (Month)")} value={String(cap.incidents)} sub={t("Completed")} trend="+2" trendUp icon={<Truck size={15} />}   accent={C.green}  />
-        <KPICard title={t("Avg Response")}      value={cap.avgResponse}       sub={t("Dispatch acceptance")} trend="-2s" trendUp icon={<Timer size={15} />} accent={C.blue} />
-        <KPICard title={t("Rating")}            value={String(cap.rating)}    sub={t("From customers")} trend="+0.1" trendUp icon={<Star size={15} />} accent={C.orange} />
-        <KPICard title={t("SLA Compliance")}    value={`${cap.sla}%`}         sub={t("Within 60s window")} trend="+2%" trendUp icon={<CheckCircle2 size={15} />} accent={C.purple} />
+      <div className="grid grid-cols-2 xl:grid-cols-4 gap-3.5">
+        <KPICard title={t("Roadside jobs")} value={num(c.jobs.total)}
+          sub={`${num(c.jobs.open)} ${t("open")} · ${c.last_job_at ? `${t("last")} ${ago(c.last_job_at)}` : t("no jobs yet")}`}
+          icon={<Package size={15} />} accent={C.blueMid} />
+        <KPICard title={t("Completion Rate")} value={closed > 0 ? `${Math.round((c.jobs.completed * 1000) / closed) / 10}%` : "—"}
+          sub={`${num(c.jobs.completed)} ${t("completed")} · ${num(c.jobs.cancelled)} ${t("cancelled")}`} icon={<CheckCircle2 size={15} />} accent={C.green} />
+        <KPICard title={t("Completed job value")} value={money(c.completed_value)} sub={t("Booking value of completed jobs")}
+          icon={<DollarSign size={15} />} accent={C.purple} />
+        <KPICard title={t("Average rating")} value={c.rating.average === null ? "—" : c.rating.average.toFixed(2)}
+          sub={`${num(c.rating.count)} ${t("ratings on their jobs")}`} icon={<Star size={15} />} accent={C.orange} />
       </div>
 
-      <div className="grid grid-cols-3 gap-4">
-        <InfoCard title={t("Captain Profile")}>
-          <InfoRow label={t("Captain ID")}     value={`#${id}`} mono />
-          <InfoRow label={t("Name")}           value={cap.name} />
-          <InfoRow label={t("Provider")}       value={cap.provider} />
-          <InfoRow label={t("Service Zone")}   value={cap.zone} />
-          <InfoRow label={t("Specialties")}    value={<div className="flex flex-wrap gap-1">{cap.specs.map(s => <ModuleTag key={s} label={s} />)}</div>} />
-          <InfoRow label={t("Phone")}          value="+20 100 000 4455" mono />
-        </InfoCard>
-        <div className="col-span-2">
-          <div className="text-xs font-semibold uppercase tracking-wide mb-3" style={{ color: C.textMuted }}>{t("Recent Incident History")}</div>
-          <TableWrapper>
-            <thead><tr><Th>{t("Incident ID")}</Th><Th>{t("Type")}</Th><Th>{t("Customer")}</Th><Th>{t("Response")}</Th><Th>{t("Rating")}</Th><Th>{t("Date")}</Th></tr></thead>
-            <tbody>
-              {[
-                { id: "IA-5501", type: "Towing",      customer: "Omar Farid",    response: "41 sec", rating: 4, date: "Jul 09" },
-                { id: "IA-5488", type: "Fuel",        customer: "Layla Hassan",  response: "38 sec", rating: 5, date: "Jul 08" },
-                { id: "IA-5471", type: "Towing",      customer: "Ahmed Samir",   response: "55 sec", rating: 3, date: "Jul 06" },
-                { id: "IA-5460", type: "Battery",     customer: "Nour Kamal",    response: "42 sec", rating: 5, date: "Jul 05" },
-              ].slice(0, cap.incidents).map(i => (
-                <tr key={i.id} className="hover:bg-slate-50/60 transition-colors">
-                  <Td mono>{i.id}</Td><Td>{i.type}</Td><Td>{i.customer}</Td>
-                  <Td>{i.response}</Td><Td><StarRating rating={i.rating} /></Td><Td>{i.date}</Td>
-                </tr>
-              ))}
-            </tbody>
-          </TableWrapper>
+      <CountTabs value={tab} onChange={setTab} tabs={[
+        { key: "Overview", label: "Overview" },
+        { key: "Jobs", label: "Jobs", count: c.jobs.total },
+      ]} />
+
+      {tab === "Overview" && (
+        <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
+          <div className="lg:col-span-2">
+            <InfoCard title={t("Roadside services")}>
+              {c.services.length === 0 ? <div className="text-xs py-4 text-center" style={{ color: C.textMuted }}>{t("This captain lists no roadside services.")}</div>
+                : c.services.map(s => (
+                  <div key={s.id} className="flex items-center justify-between gap-3 py-2 border-b last:border-b-0 text-xs" style={{ borderColor: C.border }}>
+                    <span className="font-medium" style={{ color: C.textPrimary }} dir="auto">{localized(s.title)}</span>
+                    <span className="flex items-center gap-3 shrink-0" style={{ color: C.textSecondary }}>
+                      <span className="font-mono">{money(s.price)}</span>
+                      <span>{num(s.jobs)} {t("jobs")}</span>
+                      <StatusBadge status={s.is_active ? "active" : "inactive"} />
+                    </span>
+                  </div>
+                ))}
+            </InfoCard>
+          </div>
+          <div className="space-y-4">
+            <InfoCard title={t("Contact")}>
+              <InfoRow label={t("Phone")} value={c.phone ? <span dir="ltr">{c.phone}</span> : "—"} />
+              <InfoRow label={t("Email")} value={c.email ?? "—"} />
+              <InfoRow label={t("City")} value={c.city ? <span dir="auto">{c.city}</span> : "—"} />
+              <InfoRow label={t("Address")} value={c.address ? <span dir="auto">{c.address}</span> : "—"} />
+            </InfoCard>
+            <InfoCard title={t("Jobs by status")}>
+              {c.statuses.length === 0 ? <div className="text-xs" style={{ color: C.textMuted }}>{t("No roadside jobs yet.")}</div>
+                : c.statuses.map(s => (
+                  <div key={s.status} className="flex items-center justify-between py-1.5 text-xs">
+                    <StatusBadge status={s.status} />
+                    <span className="font-mono" style={{ color: C.textPrimary }}>{num(s.count)}</span>
+                  </div>
+                ))}
+            </InfoCard>
+          </div>
         </div>
-      </div>
+      )}
+      {tab === "Jobs" && (
+        <ServiceBookingsTable
+          queryKey={["roadside", "captain", id, "jobs"]}
+          fetch={params => serviceModulesApi.bookings("roadside", { ...params, provider_id: c.id })}
+          statuses={c.statuses.map(s => s.status)}
+          showProvider={false}
+          groupCounts={{ all: c.jobs.total, active: c.jobs.open, completed: c.jobs.completed, cancelled: c.jobs.cancelled }}
+          onOpen={b => navigate(`/bookings/services/${b.id}`)}
+        />
+      )}
     </div>
   );
 }

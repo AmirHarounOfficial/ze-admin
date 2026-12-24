@@ -1,99 +1,186 @@
+// One delivery driver: profile and verification, vehicles and documents, food orders, parcel jobs,
+// ratings and emergency alerts. Read-only (no admin action exists for drivers).
 import React, { useState } from "react";
-import { useParams, useNavigate, useOutletContext } from "react-router";
-import { AlertTriangle, Lock, Package, Star, Activity } from "lucide-react";
+import { Navigate, useNavigate, useParams } from "react-router";
+import { useQuery } from "@tanstack/react-query";
+import { AlertTriangle, Bike, CheckCircle2, Clock, Package, ShoppingBag, Star } from "lucide-react";
 import { C } from "@/theme";
 import { t } from "@/i18n";
-import { RootCtx } from "@/types";
-import {
-  BackBtn, Avatar, DetailHeader, OutlineBtn, KPICard, InfoCard, InfoRow, Tabs, TableWrapper, Th, Td, StarRating
-} from "@/components/ui/CommonUI";
+import { Avatar, BackBtn, InfoCard, InfoRow, KPICard, StatusBadge, TableWrapper, Td, Th } from "@/components/ui/CommonUI";
+import { EmptyRow, ErrorBlock, LoadingBlock } from "@/components/ui/DataStates";
+import { CountTabs } from "@/components/ui/Toolbar";
+import { FoodOrdersTable } from "@/components/food-delivery/FoodOrdersTable";
+import { foodDeliveryApi } from "@/api/endpoints";
+import { ago, codeLabel, date, dateTime, duration, localized, money, num, restaurantLabel } from "@/api/format";
+import type { DeliveryDriverDetail } from "@/api/types";
 
-const platformDrivers = [
-  { id: "D-401", name: "Maged Samir",    restaurant: "Burger Hub",      restId: "RS-102", vehicle: "Bike",       zone: "Dokki",       deliveries: 12, rating: 4.8, violations: 0, status: "available", verified: true  },
-  { id: "D-402", name: "Islam Nabil",    restaurant: "Le Grill",        restId: "RS-101", vehicle: "Motorcycle", zone: "Heliopolis",  deliveries: 9,  rating: 4.6, violations: 1, status: "busy",      verified: true  },
-  { id: "D-403", name: "Ramy Fouad",     restaurant: "Nile Brasserie",  restId: "RS-104", vehicle: "Bike",       zone: "Zamalek",     deliveries: 15, rating: 4.9, violations: 0, status: "available", verified: true  },
-  { id: "D-404", name: "Ahmed Gouda",    restaurant: "Spice Route",     restId: "RS-105", vehicle: "Scooter",    zone: "Maadi",       deliveries: 7,  rating: 4.4, violations: 2, status: "busy",      verified: true  },
-  { id: "D-405", name: "Karim Zidan",    restaurant: "Burger Hub",      restId: "RS-102", vehicle: "Motorcycle", zone: "New Cairo",   deliveries: 3,  rating: 4.5, violations: 0, status: "offline",   verified: true  },
-  { id: "D-406", name: "Hossam Wael",    restaurant: "Lotus Garden",    restId: "RS-103", vehicle: "Bike",       zone: "Giza",        deliveries: 11, rating: 4.7, violations: 0, status: "available", verified: true  },
-  { id: "D-407", name: "Sherif Hassan",  restaurant: "Le Grill",        restId: "RS-101", vehicle: "Scooter",    zone: "Zamalek",     deliveries: 0,  rating: 0,   violations: 0, status: "offline",   verified: false },
-];
+const BACK = "/operations/food-delivery/drivers";
+type Tab = "Overview" | "Food orders" | "Parcels";
 
 export function DriverDetailPage() {
-  const { id = "D-401" } = useParams();
+  const { id = "" } = useParams();
   const navigate = useNavigate();
-  const { showToast } = useOutletContext<RootCtx>();
-  const [tab, setTab] = useState("Delivery History");
-  const driver = platformDrivers.find(d => d.id === id) ?? platformDrivers[0];
+  const [tab, setTab] = useState<Tab>("Overview");
+  const valid = /^\d+$/.test(id);
+  const q = useQuery({ queryKey: ["food-delivery", "driver", id], queryFn: () => foodDeliveryApi.driver(id), enabled: valid });
+
+  if (!valid) return <Navigate to={BACK} replace />;
+  if (q.isPending) return <LoadingBlock label="Loading driver…" />;
+  if (q.isError) return <div className="space-y-4"><BackBtn to={BACK} /><ErrorBlock error={q.error} onRetry={() => q.refetch()} /></div>;
+
+  const d = q.data;
 
   return (
     <div className="space-y-5">
       <div className="flex items-center gap-3">
-        <BackBtn to="/operations/food-delivery" />
-        <div className="flex items-center gap-3 flex-1">
-          <Avatar name={driver.name} size={44} />
-          <DetailHeader title={driver.name} id={id} subtitle={`${driver.restaurant} · ${driver.zone}`} badge={driver.status} />
-        </div>
-        <div className="flex gap-2">
-          <OutlineBtn small onClick={() => showToast("Warning issued to driver.")}><AlertTriangle size={13} />{t("Warn")}</OutlineBtn>
-          <OutlineBtn small onClick={() => showToast("Driver suspended.")}><Lock size={13} />{t("Suspend")}</OutlineBtn>
+        <BackBtn to={BACK} />
+        <Avatar name={d.name} size={44} />
+        <div>
+          <div className="flex items-center gap-2 flex-wrap">
+            <h1 className="text-lg font-bold" style={{ color: C.textPrimary }} dir="auto">{d.name}</h1>
+            {d.is_active ? <StatusBadge status={d.status} /> : <StatusBadge status="inactive" />}
+            {d.approval_status && <StatusBadge status={d.approval_status} />}
+          </div>
+          <div className="text-xs mt-0.5" style={{ color: C.textMuted }}>
+            <span className="font-mono">#{d.id}</span>
+            {d.code && <> · <span className="font-mono">{d.code}</span></>}
+            {" · "}{codeLabel(d.delivery_type)} · {t("Joined")} {date(d.created_at)}
+          </div>
         </div>
       </div>
 
-      <div className="grid grid-cols-4 gap-4">
-        <KPICard title={t("Deliveries (Month)")} value="142"             sub={t("Current month")}      trend="+18"  trendUp icon={<Package size={15} />}   accent={C.green}  />
-        <KPICard title={t("Rating")}             value={String(driver.rating)} sub={t("Avg customer rating")} trend="+0.2" trendUp icon={<Star size={15} />} accent={C.orange} />
-        <KPICard title={t("Violations")}         value={String(driver.violations)} sub={t("Logged incidents")} trend={driver.violations > 0 ? "+1" : "0"} trendUp={false} icon={<AlertTriangle size={15} />} accent={C.red} />
-        <KPICard title={t("Online Hours")}       value="6.4 hrs"         sub={t("Today")}               trend="+0.8" trendUp icon={<Activity size={15} />}  accent={C.blue}   />
+      <div className="grid grid-cols-2 xl:grid-cols-4 gap-3.5">
+        <KPICard title={t("Food orders")} value={num(d.orders.total)}
+          sub={`${num(d.orders.open)} ${t("open")} · ${d.orders.last_order_at ? `${t("last")} ${ago(d.orders.last_order_at)}` : t("no orders yet")}`}
+          icon={<ShoppingBag size={15} />} accent={C.blueMid} />
+        <KPICard title={t("Delivered value")} value={money(d.orders.gmv)} sub={`${num(d.orders.completed)} ${t("completed")} · ${num(d.orders.cancelled)} ${t("cancelled")}`}
+          icon={<CheckCircle2 size={15} />} accent={C.green} />
+        <KPICard title={t("Driver ride time")} value={duration(d.orders.ride_minutes)} sub={t("Picked up to delivered, completed orders")}
+          icon={<Clock size={15} />} accent={C.purple} />
+        <KPICard title={t("Average rating")} value={d.ratings.average !== null ? d.ratings.average.toFixed(2) : d.rating ? d.rating.toFixed(2) : "—"}
+          sub={d.ratings.count > 0 ? `${num(d.ratings.count)} ${t("customer ratings")}` : t("Stored on the driver profile")}
+          icon={<Star size={15} />} accent={C.orange} />
       </div>
 
-      <div className="grid grid-cols-3 gap-4">
-        <InfoCard title={t("Driver Info")}>
-          <InfoRow label={t("Driver ID")}         value={id} mono />
-          <InfoRow label={t("Name")}              value={driver.name} />
-          <InfoRow label={t("Vehicle")}           value={driver.vehicle} />
-          <InfoRow label={t("Zone")}              value={driver.zone} />
-          <InfoRow label={t("Assigned To")}       value={driver.restaurant} />
-          <InfoRow label={t("Verification")}      value={<span style={{ color: driver.verified ? C.green : C.orange }}>{driver.verified ? "✓ Verified" : "⚠ Pending"}</span>} />
-          <InfoRow label={t("Phone")}             value="+20 101 000 2233" mono />
+      <CountTabs value={tab} onChange={setTab} tabs={[
+        { key: "Overview", label: "Overview" },
+        { key: "Food orders", label: "Food orders", count: d.orders.total },
+        { key: "Parcels", label: "Parcels", count: d.parcels.total },
+      ]} />
+
+      {tab === "Overview" && <Overview d={d} />}
+      {tab === "Food orders" && <FoodOrdersTable driverId={d.id} onOpen={o => navigate(`/operations/food-delivery/orders/${o.id}`)} />}
+      {tab === "Parcels" && <Parcels d={d} />}
+    </div>
+  );
+}
+
+function Overview({ d }: { d: DeliveryDriverDetail }) {
+  const yesNo = (v: boolean) => <StatusBadge status={v ? "approved" : "missing"} />;
+  return (
+    <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
+      <div className="lg:col-span-2 space-y-4">
+        <InfoCard title={t("Vehicles")}>
+          {d.vehicles.length === 0 ? <div className="text-xs" style={{ color: C.textMuted }}>{t("No vehicle registered.")}</div>
+            : d.vehicles.map(v => (
+              <div key={v.id} className="flex items-center justify-between gap-3 py-2 border-b last:border-b-0 text-xs" style={{ borderColor: C.border }}>
+                <span className="flex items-center gap-2" style={{ color: C.textPrimary }}>
+                  <Bike size={13} />
+                  <span dir="auto">{[localized(v.make), localized(v.model), v.year].filter(x => x && x !== "—").join(" ")}</span>
+                  <span style={{ color: C.textMuted }} dir="auto">{localized(v.type)} · {localized(v.color)}</span>
+                </span>
+                <span className="flex items-center gap-2 shrink-0">
+                  <span className="font-mono" dir="ltr">{v.plate}</span>
+                  <StatusBadge status={v.approval_status} />
+                </span>
+              </div>
+            ))}
         </InfoCard>
-        <div className="col-span-2">
-          <Tabs tabs={["Delivery History", "Violations"]} active={tab} onChange={setTab} />
-          {tab === "Delivery History" && (
-            <TableWrapper>
-              <thead><tr><Th>{t("Order ID")}</Th><Th>{t("Restaurant")}</Th><Th>{t("Zone")}</Th><Th>{t("Duration")}</Th><Th>{t("Rating")}</Th><Th>{t("Date")}</Th></tr></thead>
-              <tbody>
-                {[
-                  { id: "ORD-7701", rest: driver.restaurant, zone: driver.zone, duration: "22 min", rating: 5, date: "Jul 09" },
-                  { id: "ORD-7695", rest: driver.restaurant, zone: driver.zone, duration: "18 min", rating: 4, date: "Jul 09" },
-                  { id: "ORD-7688", rest: driver.restaurant, zone: driver.zone, duration: "31 min", rating: 3, date: "Jul 08" },
-                  { id: "ORD-7672", rest: driver.restaurant, zone: driver.zone, duration: "25 min", rating: 5, date: "Jul 08" },
-                ].map(o => (
-                  <tr key={o.id} className="hover:bg-slate-50/60 transition-colors">
-                    <Td mono>{o.id}</Td><Td>{o.rest}</Td><Td>{o.zone}</Td>
-                    <Td>{o.duration}</Td><Td><StarRating rating={o.rating} /></Td><Td>{o.date}</Td>
-                  </tr>
-                ))}
-              </tbody>
-            </TableWrapper>
-          )}
-          {tab === "Violations" && (
-            <div className="space-y-3 mt-3">
-              {driver.violations > 0 ? [
-                { id: "VL-101", type: "Late Delivery (>30 min)", date: "Jul 05", severity: "warning", note: "Customer reported 35-min delay on rainy day" },
-                ...(driver.violations > 1 ? [{ id: "VL-100", type: "Item Missing — Customer Complaint", date: "Jun 28", severity: "critical", note: "One item missing from order ORD-7544" }] : []),
-              ].map(v => (
-                <div key={v.id} className="rounded-xl border p-4" style={{ background: C.card, borderColor: v.severity === "critical" ? C.red : C.orange }}>
-                  <div className="flex items-center justify-between mb-1">
-                    <span className="text-sm font-medium" style={{ color: C.textPrimary }}>{v.type}</span>
-                    <span className="text-xs px-2 py-0.5 rounded-full" style={{ background: v.severity === "critical" ? C.redLight : C.orangeLight, color: v.severity === "critical" ? C.red : C.orange }}>{v.severity}</span>
-                  </div>
-                  <div className="text-xs" style={{ color: C.textMuted }}>{v.date} · {v.note}</div>
+        <InfoCard title={t("Documents")}>
+          {d.documents.length === 0 ? <div className="text-xs" style={{ color: C.textMuted }}>{t("No documents uploaded.")}</div>
+            : d.documents.map(doc => (
+              <div key={doc.id} className="flex items-center justify-between gap-3 py-2 border-b last:border-b-0 text-xs" style={{ borderColor: C.border }}>
+                <span style={{ color: C.textPrimary }}>
+                  {doc.url ? <a href={doc.url} target="_blank" rel="noreferrer" className="underline">{codeLabel(doc.type)}</a> : codeLabel(doc.type)}
+                  {doc.expires_at && <span className="ms-2" style={{ color: C.textMuted }}>{t("Expires")} {date(doc.expires_at)}</span>}
+                  {doc.rejection_reason && <span className="block" style={{ color: C.red }} dir="auto">{doc.rejection_reason}</span>}
+                </span>
+                <StatusBadge status={doc.status} />
+              </div>
+            ))}
+        </InfoCard>
+        <InfoCard title={t("Recent ratings")}>
+          {d.ratings.recent.length === 0 ? <div className="text-xs" style={{ color: C.textMuted }}>{t("No customer ratings yet.")}</div>
+            : d.ratings.recent.map(r => (
+              <div key={r.id} className="py-2 border-b last:border-b-0 text-xs" style={{ borderColor: C.border }}>
+                <div className="flex items-center justify-between">
+                  <span className="flex items-center gap-1"><Star size={11} fill={C.orange} color={C.orange} />{r.rating.toFixed(1)}</span>
+                  <span style={{ color: C.textMuted }}>{dateTime(r.created_at)}</span>
                 </div>
-              )) : <div className="text-sm text-center py-8" style={{ color: C.textMuted }}>{t("No violations recorded.")}</div>}
-            </div>
-          )}
-        </div>
+                {r.comment && <div className="mt-1" style={{ color: C.textSecondary }} dir="auto">{r.comment}</div>}
+              </div>
+            ))}
+        </InfoCard>
       </div>
+      <div className="space-y-4">
+        <InfoCard title={t("Contact")}>
+          <InfoRow label={t("Phone")} value={d.phone ? <span dir="ltr">{d.phone}</span> : "—"} />
+          <InfoRow label={t("Email")} value={d.email ?? "—"} />
+          <InfoRow label={t("Restaurant")} value={d.restaurant ? <span dir="auto">{restaurantLabel(d.restaurant)}</span> : t("Platform")} />
+          {d.company && <InfoRow label={t("Company")} value={<span dir="auto">{d.company.name ?? `#${d.company.id}`}</span>} />}
+          <InfoRow label={t("Vehicle")} value={codeLabel(d.vehicle_type)} />
+          <InfoRow label={t("Last location ping")} value={ago(d.location.last_ping_at)} />
+        </InfoCard>
+        <InfoCard title={t("Verification")}>
+          <InfoRow label={t("Email verified")} value={yesNo(d.verification.email_verified)} />
+          <InfoRow label={t("Phone verified")} value={yesNo(d.verification.phone_verified)} />
+          <InfoRow label={t("National ID on file")} value={yesNo(d.verification.has_national_id)} />
+          <InfoRow label={t("Bank account on file")} value={yesNo(d.verification.has_bank_account)} />
+          {d.verification.bank_name && <InfoRow label={t("Bank")} value={<span dir="auto">{d.verification.bank_name}</span>} />}
+        </InfoCard>
+        <InfoCard title={t("Emergency alerts")}>
+          {d.emergencies.length === 0 ? <div className="text-xs" style={{ color: C.textMuted }}>{t("No emergency alerts.")}</div>
+            : d.emergencies.map(e => (
+              <div key={e.id} className="flex items-center justify-between gap-2 py-1.5 text-xs">
+                <span className="flex items-center gap-1" style={{ color: C.textPrimary }}><AlertTriangle size={11} color={C.red} />{codeLabel(e.type)}</span>
+                <span className="flex items-center gap-2"><span style={{ color: C.textMuted }}>{ago(e.created_at)}</span><StatusBadge status={e.status} /></span>
+              </div>
+            ))}
+        </InfoCard>
+      </div>
+    </div>
+  );
+}
+
+function Parcels({ d }: { d: DeliveryDriverDetail }) {
+  const navigate = useNavigate();
+  const p = d.parcels;
+  return (
+    <div className="space-y-3">
+      <div className="grid grid-cols-2 xl:grid-cols-4 gap-3.5">
+        <KPICard title={t("Parcel jobs")} value={num(p.total)} sub={`${num(p.open)} ${t("open")} · ${num(p.completed)} ${t("delivered")}`}
+          icon={<Package size={15} />} accent={C.blueMid} />
+        <KPICard title={t("Delivered value")} value={money(p.gmv)} sub={`${num(p.cancelled)} ${t("cancelled")}`} icon={<CheckCircle2 size={15} />} accent={C.green} />
+        <KPICard title={t("Offers sent")} value={num(p.offers.total)} sub={`${num(p.offers.accepted)} ${t("accepted")} · ${num(p.offers.pending)} ${t("pending")}`}
+          icon={<ShoppingBag size={15} />} accent={C.purple} />
+        <KPICard title={t("Offer acceptance")} value={p.offers.total > 0 ? `${Math.round((p.offers.accepted * 100) / p.offers.total)}%` : "—"}
+          sub={t("Accepted offers ÷ offers sent")} icon={<Star size={15} />} accent={C.orange} />
+      </div>
+      <TableWrapper>
+        <thead><tr><Th>{t("Booking")}</Th><Th>{t("Status")}</Th><Th>{t("Amount")}</Th><Th>{t("Created")}</Th></tr></thead>
+        <tbody>
+          {p.recent.length === 0 ? <EmptyRow cols={4} label="This driver has no parcel jobs." />
+            : p.recent.map(b => (
+              <tr key={b.id} className="cursor-pointer hover:bg-slate-500/5" onClick={() => navigate(`/operations/parcel-delivery/parcels/${b.id}`)}>
+                <Td mono>{b.reference}</Td>
+                <Td><StatusBadge status={b.status} /></Td>
+                <Td mono>{money(b.amount)}</Td>
+                <Td><span style={{ color: C.textMuted }}>{dateTime(b.created_at)}</span></Td>
+              </tr>
+            ))}
+        </tbody>
+      </TableWrapper>
+      {p.total > p.recent.length && <div className="text-xs" style={{ color: C.textMuted }}>{t("Showing the 10 most recent parcel jobs.")}</div>}
     </div>
   );
 }
