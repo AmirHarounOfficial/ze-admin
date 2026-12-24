@@ -91,15 +91,6 @@ export const activityFeed = [
   { id: "ACT-05", text: "New handyman Hassan Emad assigned to Zamalek zone", time: "2h ago" },
 ];
 
-export const hrmEmployees = [
-  { id: "EMP-001", name: "Youssef Mansour", role: "VP of Engineering",   dept: "Engineering", salary: "EGP 85,000", joined: "Jan 2022", status: "active",   email: "youssef@zetime.app", phone: "+20 100 111 2233" },
-  { id: "EMP-002", name: "Dina Hassan",     role: "Head of Marketing",   dept: "Marketing",   salary: "EGP 62,000", joined: "Mar 2022", status: "on_leave", email: "dina@zetime.app",    phone: "+20 111 444 5566" },
-  { id: "EMP-003", name: "Tarek Salah",     role: "Operations Manager",  dept: "Operations",  salary: "EGP 54,000", joined: "Jun 2022", status: "active",   email: "tarek@zetime.app",   phone: "+20 101 777 8899" },
-  { id: "EMP-004", name: "Karim Adel",      role: "Senior Backend Dev",  dept: "Engineering", salary: "EGP 48,000", joined: "Nov 2022", status: "active",   email: "karim@zetime.app",   phone: "+20 122 333 4455" },
-  { id: "EMP-005", name: "Hana Mostafa",    role: "Frontend Engineer",   dept: "Engineering", salary: "EGP 38,000", joined: "Feb 2023", status: "active",   email: "hana@zetime.app",    phone: "+20 100 555 6677" },
-  { id: "EMP-006", name: "Nada Ramadan",    role: "Finance Lead",        dept: "Finance",     salary: "EGP 52,000", joined: "Apr 2023", status: "active",   email: "nada@zetime.app",    phone: "+20 111 222 3344" },
-];
-
 export const hrmDepartments = [
   { id: "DEP-01", name: "Engineering", head: "Youssef Mansour", headcount: 14, budget: "EGP 720K" },
   { id: "DEP-02", name: "Operations",  head: "Tarek Salah",     headcount: 22, budget: "EGP 480K" },

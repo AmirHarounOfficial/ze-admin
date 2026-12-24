@@ -1,13 +1,13 @@
 import React, { useState, useEffect, useRef } from "react";
 import { useNavigate } from "react-router";
-import { Building2, Wallet, Ticket, Bell, X } from "lucide-react";
+import { Building2, Wallet, Ticket, Bell, CalendarClock, X } from "lucide-react";
 import { C } from "@/theme";
 import { t } from "@/i18n";
 import { useNavBadges } from "@/api/useNavBadges";
 import { PAGE_URLS } from "@/constants/navigation";
 import { Page } from "@/types";
 
-type AttentionType = "all" | "provider" | "finance" | "support";
+type AttentionType = "all" | "provider" | "finance" | "support" | "hr";
 
 /**
  * Work waiting on an admin, one row per live sidebar badge. The admin API has
@@ -18,6 +18,7 @@ const ATTENTION: { page: Page; type: Exclude<AttentionType, "all">; title: strin
   { page: "providers-queue", type: "provider", title: "Providers awaiting verification", body: "Applications waiting for review in the verification queue", icon: <Building2 size={14} />, color: "#3b82f6" },
   { page: "payouts",         type: "finance",  title: "Payout requests pending",          body: "Provider payouts and marketer withdrawals waiting for approval", icon: <Wallet size={14} />,    color: "#10b981" },
   { page: "support",         type: "support",  title: "Tickets waiting on support",       body: "New tickets and tickets awaiting an agent reply",               icon: <Ticket size={14} />,    color: "#f59e0b" },
+  { page: "hrm-leaves",      type: "hr",       title: "Leave requests to decide",         body: "Staff leave requests waiting for approval or rejection",       icon: <CalendarClock size={14} />, color: "#7c3aed" },
 ];
 
 /** Total of everything waiting on the signed-in admin; drives the bell count. */
@@ -52,6 +53,7 @@ export function NotificationsDropdown({ onClose }: { onClose: () => void }) {
     { key: "provider", label: "Providers" },
     { key: "finance",  label: "Finance" },
     { key: "support",  label: "Support" },
+    { key: "hr",       label: "Staff leave" },
   ];
   const visible = filter === "all" ? items : items.filter(a => a.type === filter);
 

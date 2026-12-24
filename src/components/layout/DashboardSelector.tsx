@@ -336,7 +336,7 @@ export function DashboardSelector() {
                   {t("No sub-dashboards or screens found.")}
                 </p>
                 <p className="text-[11px] mt-1" style={{ color: C.textMuted }}>
-                  Try searching for keywords like "bookings", "reports", "payroll", or "drivers".
+                  Try searching for keywords like "bookings", "reports", "leave", or "drivers".
                 </p>
               </div>
             )}

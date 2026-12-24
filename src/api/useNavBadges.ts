@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import { financeApi, providersApi, supportApi } from "./endpoints";
+import { financeApi, hrApi, providersApi, supportApi } from "./endpoints";
 import { useAuth } from "./useAuth";
 import type { Page, NavItem } from "@/types";
 
@@ -35,12 +35,22 @@ export function useNavBadges(): Partial<Record<Page, number>> {
     refetchInterval: REFRESH_MS,
   });
 
+  const leave = useQuery({
+    queryKey: ["hr", "stats"],
+    queryFn: hrApi.stats,
+    enabled: can("dashboard.hr.view") && can("dashboard.hr.leave.approve"),
+    refetchInterval: REFRESH_MS,
+  });
+
   const counts: Partial<Record<Page, number>> = {};
   const set = (page: Page, n: number | undefined) => { if (n && n > 0) counts[page] = n; };
 
   if (support.data) set("support", (support.data.counts.new ?? 0) + (support.data.counts.awaiting_agent ?? 0));
   if (providers.data) set("providers-queue", providers.data.pending);
   if (payouts.data) set("payouts", payouts.data.providers.pending_count + payouts.data.marketers.pending_count);
+
+  // Only for admins who can decide. The page's own query fills this cache too, so check again here.
+  if (leave.data && can("dashboard.hr.leave.approve")) set("hrm-leaves", leave.data.pending_to_decide);
 
   return counts;
 }

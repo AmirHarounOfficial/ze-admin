@@ -3,8 +3,8 @@ import {
   LayoutDashboard, Map, Navigation, Users, Building2, ShieldCheck, UserCog, HardHat, Bike,
   Home, Wrench, Car, UtensilsCrossed, Pizza, Package, Truck, CreditCard, Wallet, Calculator,
   Megaphone, FileBarChart2, Ticket, MessageSquare, Star, FileText, User, Calendar,
-  Banknote, Layers, Database, Settings, KeyRound, Plug, ScrollText, Users2,
-  CalendarCheck2, Briefcase, LifeBuoy, Shield, ShieldAlert, BarChart3, Gauge, Award, Clock
+  Layers, Database, Settings, KeyRound, Plug, ScrollText, Users2,
+  CalendarCheck2, Briefcase, LifeBuoy, Shield, ShieldAlert, BarChart3, Gauge, Award
 } from "lucide-react";
 import { Page, NavItem } from "@/types";
 import { PAGE_TITLES, PAGE_URLS } from "@/constants/navigation";
@@ -184,7 +184,7 @@ export const SUB_DASHBOARDS: SubDashboardConfig[] = [
     id: "employees",
     title: "HRM & Employees",
     subtitle: "Human Capital & Departmental Operations",
-    description: "Employee directories, organizational units, leave approvals and payroll disbursements.",
+    description: "Employee directories, organizational units, leave requests and leave settings.",
     icon: <Users2 size={18} />,
     color: "#7C3AED",
     bgColor: "rgba(124, 58, 237, 0.12)",
@@ -199,17 +199,10 @@ export const SUB_DASHBOARDS: SubDashboardConfig[] = [
         ],
       },
       {
-        group: "Leaves & Payroll",
+        group: "Leave",
         items: [
           { label: "Leave Requests", icon: <Calendar size={15} />, page: "hrm-leaves" },
-          { label: "Payroll",        icon: <Banknote size={15} />, page: "hrm-payroll" },
-        ],
-      },
-      {
-        group: "Performance & Attendance",
-        items: [
-          { label: "Performance & OKRs", icon: <Award size={15} />, page: "hrm-performance" },
-          { label: "Attendance & Shifts", icon: <Clock size={15} />, page: "hrm-attendance" },
+          { label: "Leave settings", icon: <Settings size={15} />, page: "hrm-settings" },
         ],
       },
     ],
@@ -349,9 +342,7 @@ const PAGE_TO_SUB_DASHBOARD: Record<Page, SubDashboardId> = {
   "hrm-employees": "employees",
   "hrm-departments": "employees",
   "hrm-leaves": "employees",
-  "hrm-payroll": "employees",
-  "hrm-performance": "employees",
-  "hrm-attendance": "employees",
+  "hrm-settings": "employees",
 
   "erp-dashboard": "erp",
   "erp-budget": "erp",
