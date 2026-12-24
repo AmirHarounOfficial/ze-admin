@@ -13,6 +13,7 @@ export type Permission =
   | "dashboard.overview.view"
   | "dashboard.customers.view"
   | "dashboard.customers.wallet.adjust"
+  | "dashboard.customers.suspend"
   | "dashboard.providers.view"
   | "dashboard.providers.verify"
   | "dashboard.providers.manage"
@@ -50,6 +51,8 @@ export interface AdminProfile {
   permissions: Permission[];
   is_super_admin: boolean;
   two_factor_enabled: boolean;
+  /** Unused recovery codes; null while two-factor is off. Missing in sessions saved by older versions. */
+  recovery_codes_left?: number | null;
   last_login_at: string | null;
   // Optional: profiles cached in localStorage before these fields existed lack them.
   last_login_ip?: string | null;
@@ -115,6 +118,7 @@ export interface CustomerSummary {
   image_url: string | null;
   bookings_count: number | null;
   wallet: { balance: number; currency: string } | null;
+  suspended_at: string | null;
   created_at: string | null;
 }
 
@@ -135,6 +139,7 @@ export interface CustomerDetail extends CustomerSummary {
   country_code: string | null;
   email_verified_at: string | null;
   signup_method: "google" | "email";
+  suspend_reason: string | null;
   stats: {
     total_bookings: number;
     total_spent: number;

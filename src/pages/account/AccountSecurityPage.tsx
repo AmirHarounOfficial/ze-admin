@@ -3,7 +3,7 @@
 import React, { useState } from "react";
 import { useOutletContext } from "react-router";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { AlertCircle, CheckCircle2, Copy, Eye, EyeOff, KeyRound, Lock, LogIn, Shield } from "lucide-react";
+import { AlertCircle, CheckCircle2, Copy, Download, Eye, EyeOff, KeyRound, Lock, LogIn, Shield } from "lucide-react";
 import { C } from "@/theme";
 import { t } from "@/i18n";
 import { RootCtx } from "@/types";
@@ -14,7 +14,9 @@ import { authApi } from "@/api/endpoints";
 import { ApiError } from "@/api/client";
 import { session } from "@/api/session";
 import { useAuth } from "@/api/useAuth";
-import { ago, dateTime } from "@/api/format";
+import { ago, dateTime, num } from "@/api/format";
+import { saveBlob } from "@/api/csv";
+import type { AdminProfile } from "@/api/types";
 
 const MIN_LENGTH = 8; // same rule as the backend (POST /auth/password)
 
@@ -23,8 +25,9 @@ function errorText(e: unknown): string {
   if (e.code === "invalid_current_password") return t("The current password is incorrect.");
   if (e.code === "invalid_code") return t("The verification code is incorrect.");
   if (e.fieldErrors.password) return t("Use at least 8 characters, different from your current password, and type it twice.");
+  if (e.fieldErrors.recovery_code) return t("A recovery code has 12 letters and numbers.");
   if (e.fieldErrors.code) return t("Enter the 6-digit code from your authenticator app.");
-  return e.message;
+  return t(e.message);
 }
 
 function Card({ icon, iconBg, title, subtitle, badge, children }: {
@@ -137,26 +140,65 @@ function ChangePassword() {
   );
 }
 
+/** New codes, shown once. */
+function RecoveryCodes({ codes, onClose }: { codes: string[]; onClose: () => void }) {
+  const { showToast } = useOutletContext<RootCtx>();
+  const text = codes.join("\n");
+  return (
+    <div className="rounded-xl border p-4 space-y-3" style={{ background: C.orangeLight, borderColor: C.border }}>
+      <div className="text-sm font-semibold" style={{ color: C.textPrimary }}>{t("Save these recovery codes now")}</div>
+      <p className="text-xs" style={{ color: C.textSecondary }}>
+        {t("If you lose your phone, one of these signs you in. Each works once. Keep them somewhere safe, away from the phone: they won't be shown again.")}
+      </p>
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-1.5 font-mono text-sm w-fit" dir="ltr" style={{ color: C.textPrimary }}>
+        {codes.map(c => <code key={c}>{c}</code>)}
+      </div>
+      <div className="flex gap-2 flex-wrap">
+        <OutlineBtn small onClick={() => { navigator.clipboard?.writeText(text); showToast(t("Copied to clipboard.")); }}><Copy size={12} />{t("Copy")}</OutlineBtn>
+        <OutlineBtn small onClick={() => saveBlob(new Blob([text], { type: "text/plain" }), "zetime-recovery-codes.txt")}><Download size={12} />{t("Download")}</OutlineBtn>
+        <PrimaryBtn small onClick={onClose}>{t("I saved them")}</PrimaryBtn>
+      </div>
+    </div>
+  );
+}
+
 function TwoFactor() {
   const { showToast } = useOutletContext<RootCtx>();
   const { admin } = useAuth();
   const qc = useQueryClient();
   const [setup, setSetup] = useState<{ secret: string; otpauth_url: string } | null>(null);
   const [code, setCode] = useState("");
-  const [disabling, setDisabling] = useState(false);
+  const [confirming, setConfirming] = useState<"disable" | "codes" | null>(null);
+  const [lostPhone, setLostPhone] = useState(false);
+  const [codes, setCodes] = useState<string[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const enabled = !!admin?.two_factor_enabled;
 
-  const onProfile = (msg: string) => (profile: Awaited<ReturnType<typeof authApi.enableTwoFactor>>) => {
+  const left = admin?.recovery_codes_left;
+
+  const onProfile = (profile: AdminProfile, msg: string, newCodes: string[] | null = null) => {
     session.setAdmin(profile);
     qc.setQueryData(["auth", "me"], profile);
-    setSetup(null); setCode(""); setDisabling(false); setError(null);
+    setCodes(newCodes);
+    setSetup(null); ask(null);
     showToast(t(msg));
   };
+  const ask = (what: typeof confirming) => { setConfirming(what); setLostPhone(false); setCode(""); setError(null); };
 
   const start = useMutation({ mutationFn: authApi.setupTwoFactor, onSuccess: d => { setSetup(d); setCode(""); setError(null); }, onError: e => setError(errorText(e)) });
-  const enable = useMutation({ mutationFn: (c: string) => authApi.enableTwoFactor(c), onSuccess: onProfile("Two-factor authentication is on."), onError: e => setError(errorText(e)) });
-  const disable = useMutation({ mutationFn: (c: string) => authApi.disableTwoFactor(c), onSuccess: onProfile("Two-factor authentication is off."), onError: e => setError(errorText(e)) });
+  const enable = useMutation({ mutationFn: (c: string) => authApi.enableTwoFactor(c), onSuccess: d => onProfile(d.admin, "Two-factor authentication is on.", d.recovery_codes), onError: e => setError(errorText(e)) });
+  const disable = useMutation({ mutationFn: authApi.disableTwoFactor, onSuccess: d => onProfile(d, "Two-factor authentication is off."), onError: e => setError(errorText(e)) });
+  const renew = useMutation({ mutationFn: authApi.newRecoveryCodes, onSuccess: d => onProfile(d.admin, "New recovery codes created.", d.recovery_codes), onError: e => setError(errorText(e)) });
+
+  const confirm = () => {
+    setError(null);
+    if (lostPhone) {
+      const recovery_code = code.replace(/[^A-Z0-9]/g, "");
+      return recovery_code.length === 12 ? disable.mutate({ recovery_code }) : setError(t("A recovery code has 12 letters and numbers."));
+    }
+    if (code.length !== 6) return setError(t("Enter the 6-digit code from your authenticator app."));
+    confirming === "disable" ? disable.mutate({ code }) : renew.mutate(code);
+  };
 
   const copy = (text: string) => { navigator.clipboard?.writeText(text); showToast(t("Copied to clipboard.")); };
   const grouped = setup?.secret.match(/.{1,4}/g)?.join(" ") ?? "";
@@ -166,21 +208,41 @@ function TwoFactor() {
       subtitle={enabled ? t("A code from your authenticator app is required at every sign-in.") : t("Add a second step to sign-in with an authenticator app.")}
       badge={<StatusBadge status={enabled ? "active" : "inactive"} />}>
       {enabled ? (
-        disabling ? (
+        codes ? <RecoveryCodes codes={codes} onClose={() => setCodes(null)} /> : confirming ? (
           <div className="space-y-3">
-            <div className="text-xs" style={{ color: C.textSecondary }}>{t("Enter a current code from your authenticator app to turn two-factor authentication off.")}</div>
+            <div className="text-xs" style={{ color: C.textSecondary }}>{t(lostPhone ? "Enter one of your recovery codes to turn two-factor authentication off."
+              : confirming === "disable" ? "Enter a current code from your authenticator app to turn two-factor authentication off."
+              : "Enter a current code from your authenticator app. Your old recovery codes stop working.")}</div>
             <div className="flex items-center gap-2 flex-wrap">
-              <CodeInput value={code} onChange={setCode} />
-              <PrimaryBtn small danger onClick={() => code.length === 6 ? disable.mutate(code) : setError(t("Enter the 6-digit code from your authenticator app."))}>
-                {disable.isPending ? t("Saving…") : t("Turn off")}
+              {lostPhone ? (
+                <input value={code} onChange={e => setCode(e.target.value.toUpperCase())} maxLength={14} dir="ltr" placeholder="XXXX-XXXX-XXXX" aria-label={t("Recovery Code")}
+                  className="font-mono outline-none" style={{ background: C.bg, border: `1px solid ${C.border}`, borderRadius: 8, padding: "8px 12px", fontSize: 15, color: C.textPrimary, width: 180 }} />
+              ) : <CodeInput value={code} onChange={setCode} />}
+              <PrimaryBtn small danger={confirming === "disable"} onClick={confirm}>
+                {disable.isPending || renew.isPending ? t("Saving…") : t(confirming === "disable" ? "Turn off" : "Create new codes")}
               </PrimaryBtn>
-              <OutlineBtn small onClick={() => { setDisabling(false); setCode(""); setError(null); }}>{t("Cancel")}</OutlineBtn>
+              <OutlineBtn small onClick={() => ask(null)}>{t("Cancel")}</OutlineBtn>
             </div>
+            {confirming === "disable" && !lostPhone && (
+              <button type="button" className="text-xs underline" style={{ color: C.textMuted }} onClick={() => { setLostPhone(true); setCode(""); setError(null); }}>
+                {t("I don't have the phone, use a recovery code")}
+              </button>
+            )}
           </div>
         ) : (
           <div className="flex items-center justify-between gap-3 flex-wrap">
-            <div className="text-xs" style={{ color: C.textSecondary }}>{t("Authenticator app (TOTP) is set up for this account.")}</div>
-            <OutlineBtn small onClick={() => { setDisabling(true); setError(null); }}>{t("Turn off 2FA")}</OutlineBtn>
+            <div className="text-xs space-y-1" style={{ color: C.textSecondary }}>
+              <div>{t("Authenticator app (TOTP) is set up for this account.")}</div>
+              {typeof left === "number" && (
+                <div style={{ color: left < 3 ? C.orange : undefined }}>
+                  {left === 0 ? t("You have no recovery codes. Create some, or a lost phone locks you out.") : `${t("Recovery codes left:")} ${num(left)}`}
+                </div>
+              )}
+            </div>
+            <div className="flex gap-2 flex-wrap">
+              <OutlineBtn small onClick={() => ask("codes")}>{t("New recovery codes")}</OutlineBtn>
+              <OutlineBtn small onClick={() => ask("disable")}>{t("Turn off 2FA")}</OutlineBtn>
+            </div>
           </div>
         )
       ) : setup ? (

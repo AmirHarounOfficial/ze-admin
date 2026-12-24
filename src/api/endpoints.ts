@@ -28,16 +28,24 @@ import type {
 
 type Data<T> = { data: T };
 
+/** A code from the authenticator app, or one of the saved recovery codes. */
+export type TwoFactorProof = { code: string } | { recovery_code: string };
+
 export const authApi = {
   login: (email: string, password: string) =>
     api<Data<LoginResult>>("/auth/login", { method: "POST", body: { email, password }, anonymous: true }).then(r => r.data),
-  verifyTwoFactor: (challenge_token: string, code: string) =>
-    api<Data<LoginResult>>("/auth/two-factor/verify", { method: "POST", body: { challenge_token, code }, anonymous: true }).then(r => r.data),
+  verifyTwoFactor: (challenge_token: string, proof: TwoFactorProof) =>
+    api<Data<LoginResult>>("/auth/two-factor/verify", { method: "POST", body: { challenge_token, ...proof }, anonymous: true }).then(r => r.data),
   me: () => api<Data<AdminProfile>>("/auth/me").then(r => r.data),
   logout: () => api<Data<{ logged_out: boolean }>>("/auth/logout", { method: "POST" }),
   setupTwoFactor: () => api<Data<{ secret: string; otpauth_url: string }>>("/auth/two-factor/setup", { method: "POST" }).then(r => r.data),
-  enableTwoFactor: (code: string) => api<Data<AdminProfile>>("/auth/two-factor/enable", { method: "POST", body: { code } }).then(r => r.data),
-  disableTwoFactor: (code: string) => api<Data<AdminProfile>>("/auth/two-factor/disable", { method: "POST", body: { code } }).then(r => r.data),
+  /** The recovery codes are shown once and can't be read again. */
+  enableTwoFactor: (code: string) =>
+    api<Data<{ admin: AdminProfile; recovery_codes: string[] }>>("/auth/two-factor/enable", { method: "POST", body: { code } }).then(r => r.data),
+  disableTwoFactor: (proof: TwoFactorProof) => api<Data<AdminProfile>>("/auth/two-factor/disable", { method: "POST", body: proof }).then(r => r.data),
+  /** Replaces every earlier recovery code. */
+  newRecoveryCodes: (code: string) =>
+    api<Data<{ admin: AdminProfile; recovery_codes: string[] }>>("/auth/two-factor/recovery-codes", { method: "POST", body: { code } }).then(r => r.data),
   updateProfile: (body: { name: string }) => api<Data<AdminProfile>>("/auth/me", { method: "PUT", body }).then(r => r.data),
   /** Returns a fresh token for this session; every other session is signed out. */
   changePassword: (body: { current_password: string; password: string; password_confirmation: string }) =>
@@ -74,6 +82,7 @@ export const overviewApi = {
 
 export interface CustomerListParams {
   search?: string;
+  status?: "active" | "suspended";
   sort?: "newest" | "oldest" | "name";
   page?: number;
   per_page?: number;
@@ -87,6 +96,8 @@ export const customersApi = {
   adjustWallet: (id: number | string, body: { type: "credit" | "debit"; amount: number; reason: string }) =>
     api<Data<{ balance: number; currency: string; transaction: WalletTransaction }>>(`/customers/${id}/wallet/adjust`, { method: "POST", body })
       .then(r => r.data),
+  setSuspended: (id: number | string, suspended: boolean, reason: string) =>
+    api<Data<{ suspended_at: string | null }>>(`/customers/${id}/${suspended ? "suspend" : "reactivate"}`, { method: "POST", body: { reason } }),
 };
 
 export interface ProviderListParams {

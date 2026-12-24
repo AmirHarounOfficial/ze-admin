@@ -1,7 +1,7 @@
 import React, { useState } from "react";
 import { useParams, useOutletContext } from "react-router";
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Package, DollarSign, CreditCard, PlusCircle, MinusCircle } from "lucide-react";
+import { Package, DollarSign, CreditCard, PlusCircle, MinusCircle, UserCheck, UserX } from "lucide-react";
 import { C } from "@/theme";
 import { t } from "@/i18n";
 import { RootCtx } from "@/types";
@@ -10,6 +10,7 @@ import {
 } from "@/components/ui/CommonUI";
 import { EmptyRow, ErrorBlock, LoadingBlock, Pager } from "@/components/ui/DataStates";
 import { ActionDialog, FieldLabel, inputCls, inputStyle } from "@/components/ui/ActionDialog";
+import { Field, Text, useHrAction } from "@/components/hr/shared";
 import { customersApi } from "@/api/endpoints";
 import { ApiError } from "@/api/client";
 import { useAuth } from "@/api/useAuth";
@@ -21,6 +22,7 @@ export function CustomerDetailPage() {
   const { can } = useAuth();
   const [tab, setTab] = useState("Booking History");
   const [ledgerPage, setLedgerPage] = useState(1);
+  const [suspending, setSuspending] = useState(false);
   const [adjust, setAdjust] = useState<"credit" | "debit" | null>(null);
 
   const customer = useQuery({ queryKey: ["customer", id], queryFn: () => customersApi.get(id) });
@@ -53,7 +55,19 @@ export function CustomerDetailPage() {
           {c.image_url ? <img src={c.image_url} alt="" className="w-11 h-11 rounded-full object-cover" /> : <Avatar name={c.name || "?"} size={44} />}
           <DetailHeader title={c.name || `#${c.id}`} id={String(c.id)} subtitle={`${t("Joined")} ${date(c.created_at)}`} />
         </div>
+        {can("dashboard.customers.suspend") && (
+          <OutlineBtn small onClick={() => setSuspending(true)}>
+            {c.suspended_at ? <UserCheck size={13} /> : <UserX size={13} />}{t(c.suspended_at ? "Reactivate" : "Suspend")}
+          </OutlineBtn>
+        )}
       </div>
+
+      {c.suspended_at && (
+        <div className="rounded-xl px-4 py-3 text-xs space-y-1" style={{ background: C.redLight, color: C.red }}>
+          <div className="font-semibold">{t("Suspended since")} {dateTime(c.suspended_at)}</div>
+          {c.suspend_reason && <div dir="auto">{c.suspend_reason}</div>}
+        </div>
+      )}
 
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
         <KPICard title={t("Total Bookings")} value={num(c.stats.total_bookings)} sub={t("All verticals")} icon={<Package size={15} />} accent={C.blueMid} />
@@ -146,6 +160,11 @@ export function CustomerDetailPage() {
         </div>
       )}
 
+      {suspending && (
+        <SuspendDialog customerId={c.id} name={c.name || `#${c.id}`} suspend={!c.suspended_at}
+          onClose={() => setSuspending(false)} onDone={msg => { setSuspending(false); showToast(msg); }} />
+      )}
+
       <WalletAdjustDialog
         customerId={c.id}
         type={adjust}
@@ -155,6 +174,25 @@ export function CustomerDetailPage() {
         onDone={msg => { setAdjust(null); showToast(msg); }}
       />
     </div>
+  );
+}
+
+function SuspendDialog({ customerId, name, suspend, onClose, onDone }: {
+  customerId: number; name: string; suspend: boolean; onClose: () => void; onDone: (msg: string) => void;
+}) {
+  const [reason, setReason] = useState("");
+  const a = useHrAction(() => customersApi.setSuspended(customerId, suspend, reason.trim()),
+    () => onDone(t(suspend ? "Customer suspended." : "Customer reactivated.")), ["customer", "customers"],
+    e => e instanceof ApiError ? t(e.message) : t("Something went wrong"));
+  return (
+    <ActionDialog open danger={suspend} title={`${t(suspend ? "Suspend customer" : "Reactivate customer")}: ${name}`}
+      description={t(suspend
+        ? "They can't use the app from now on, on any device. Their bookings and wallet stay as they are, so deal with open bookings yourself."
+        : "They can use the app again. They may need to sign in.")}
+      confirmLabel={t(suspend ? "Suspend customer" : "Reactivate")} busy={a.busy} error={a.error} onClose={onClose}
+      onConfirm={() => reason.trim().length < 3 ? a.setError(t("Write a reason (at least 3 characters).")) : a.submit()}>
+      <Field label="Reason" hint="Only admins see it."><Text value={reason} onChange={setReason} dir="auto" maxLength={500} autoFocus /></Field>
+    </ActionDialog>
   );
 }
 
