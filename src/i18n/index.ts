@@ -4435,6 +4435,9 @@ export const AR: Record<string, string> = {
   "rows. Filter the list to get the rest.": "صف. صفِّ القائمة للحصول على الباقي.",
   "Downloaded rows:": "الصفوف التي تم تنزيلها:",
   "The download failed. Try again.": "فشل التنزيل. حاول مرة أخرى.",
+
+  // Refund warning
+  "No payment was found for this booking, only a “paid” mark that the app can set. Make sure the money arrived before you cancel.": "لم نجد عملية دفع لهذا الحجز، بل علامة «مدفوع» فقط ويمكن للتطبيق وضعها. تأكد من وصول المبلغ قبل الإلغاء.",
 };
 
 export function t(key: string): string {
