@@ -22,6 +22,7 @@ export function StatusBadge({ status }: { status: string }) {
     processing:   { bg: C.blueLight,   text: C.blueMid,   label: "Processing" },
     open:         { bg: "#FEF3C7",     text: "#D97706",   label: "Open" },
     pending:      { bg: C.orangeLight, text: C.orange,    label: "Pending" },
+    draft:        { bg: C.blueLight,   text: C.blueMid,   label: "Draft" },
     preparing:    { bg: C.orangeLight, text: C.orange,    label: "Preparing" },
     hold:         { bg: C.orangeLight, text: C.orange,    label: "On Hold" },
     busy:         { bg: C.orangeLight, text: C.orange,    label: "Busy" },
@@ -142,7 +143,7 @@ export function Th({ children, right }: { children: React.ReactNode; right?: boo
   const content = typeof children === "string" ? t(children) : children;
   return (
     <th className={`text-start px-4 py-3 text-xs font-medium uppercase tracking-wide border-b ${right ? "text-end" : ""}`}
-      style={{ color: C.textSecondary, borderColor: C.border, background: "#F8FAFC" }}>
+      style={{ color: C.textSecondary, borderColor: C.border, background: C.bg }}>
       {content}
     </th>
   );

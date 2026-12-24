@@ -22,7 +22,7 @@ export const PAGE_TITLES: Record<Page, string> = {
   transactions: "Transaction Ledger", payouts: "Payouts & Withdrawals",
   commissions: "Commission Settings", marketers: "Promoters & Marketers",
   reports: "Financial Reports",
-  "financial-treasury": "Treasury Command & Settlement Hub",
+  "financial-treasury": "Treasury",
   "financial-affiliates": "Affiliate & Commission Engine",
   support: "Support Tickets", chat: "Unified Chat Logs",
   "support-command": "Support Desk Command Center",
@@ -187,7 +187,7 @@ export const NAV_GROUPS: { group: string; items: NavItem[] }[] = [
   {
     group: "Financial",
     items: [
-      { label: "Treasury Command Hub",   icon: <Wallet size={15} />,        page: "financial-treasury" },
+      { label: "Treasury",               icon: <Wallet size={15} />,        page: "financial-treasury" },
       { label: "Transaction Ledger",    icon: <CreditCard size={15} />,    page: "transactions" },
       { label: "Payouts & Withdrawals", icon: <Wallet size={15} />,        page: "payouts" },
       { label: "Commission Settings",   icon: <Calculator size={15} />,    page: "commissions" },

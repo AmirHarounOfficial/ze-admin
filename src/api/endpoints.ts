@@ -16,6 +16,8 @@ import type {
   IntegrationsOverview, SecurityOverview, SystemSettings,
   CoverageGrid, CoverageMap, IncidentPage, IncidentSeverity, IncidentType, LiveMap, ServiceQuality,
   ComplianceCheck, ComplianceProvider, ComplianceSummary, FeedbackInsights, SupportAnalytics, SupportPeriod, Workforce, WorkforcePeriod,
+  PayoutType, TreasuryAccount, TreasuryAccountRef, TreasuryAccountType, TreasuryBatch, TreasuryBatchDetail, TreasuryBatchStatus,
+  TreasuryCategory, TreasuryCheck, TreasuryEntry, TreasuryEntryPage, TreasuryManualCategory, TreasuryOverview, TreasuryPayout,
   AdminActivityPage, AffiliateProgram, MarketerDetail, MarketerStats, MarketerStatus, MarketerSubscriberRow, MarketerSummary, MarketerType,
 } from "./types";
 
@@ -172,15 +174,65 @@ export const financeApi = {
   payouts: (params: { status?: PayoutStatus; method?: string; search?: string; page?: number; per_page?: number }) =>
     api<Paginated<ProviderPayout>>("/finance/payouts", { query: { ...params } }),
   payoutStats: () => api<Data<PayoutStats>>("/finance/payouts/stats").then(r => r.data),
-  decidePayout: (id: number, decision: "complete" | "reject", body: { reason?: string; reference?: string }) =>
+  decidePayout: (id: number, decision: "complete" | "reject", body: { reason?: string; reference?: string; account_id?: number }) =>
     api<Data<ProviderPayout>>(`/finance/payouts/${id}/${decision}`, { method: "POST", body }).then(r => r.data),
   marketerWithdrawals: (params: { status?: MarketerWithdrawalStatus; marketer_id?: number; search?: string; page?: number; per_page?: number }) =>
     api<Paginated<MarketerWithdrawal>>("/finance/marketer-withdrawals", { query: { ...params } }),
-  decideMarketerWithdrawal: (id: number, decision: "approve" | "reject", body: { reason?: string; reference?: string }) =>
+  decideMarketerWithdrawal: (id: number, decision: "approve" | "reject", body: { reason?: string; reference?: string; account_id?: number }) =>
     api<Data<MarketerWithdrawal>>(`/finance/marketer-withdrawals/${id}/${decision}`, { method: "POST", body }).then(r => r.data),
+  /** Open treasury accounts, to name the one that paid a payout. */
+  payoutAccounts: () => api<Data<TreasuryAccountRef[]>>("/finance/payout-accounts").then(r => r.data),
   settings: () => api<Data<FinanceSettings>>("/finance/settings").then(r => r.data),
   updateSettings: (body: Omit<FinanceSettings, "currency">) =>
     api<Data<FinanceSettings>>("/finance/settings", { method: "PUT", body }).then(r => r.data),
+};
+
+// ── Treasury ────────────────────────────────────────────────────────────
+// Amounts are sent as decimal strings so nothing is rounded on the way.
+export interface TreasuryEntryFilters {
+  account_id?: number;
+  direction?: "in" | "out";
+  category?: TreasuryCategory;
+  from?: string;
+  to?: string;
+  search?: string;
+}
+export interface TreasuryMovement { amount: string; entry_date: string; reference?: string; note?: string }
+export interface TreasuryBatchInput { account_id: number; items: { type: PayoutType; id: number }[]; note?: string }
+
+export const treasuryApi = {
+  overview: () => api<Data<TreasuryOverview>>("/treasury/overview").then(r => r.data),
+  createAccount: (body: { name: string; type: TreasuryAccountType; last4?: string; opening_balance: string; opening_date: string }) =>
+    api<Data<TreasuryAccount>>("/treasury/accounts", { method: "POST", body }).then(r => r.data),
+  closeAccount: (id: number) => api<Data<TreasuryAccount>>(`/treasury/accounts/${id}/close`, { method: "POST" }).then(r => r.data),
+  entries: (params: TreasuryEntryFilters & { page?: number; per_page?: number }) =>
+    api<TreasuryEntryPage>("/treasury/entries", { query: { ...params } }),
+  exportEntries: (params: TreasuryEntryFilters) =>
+    api<Data<TreasuryEntry[]>>("/treasury/entries/export", { query: { ...params } }).then(r => r.data),
+  createEntry: (body: TreasuryMovement & { account_id: number; direction: "in" | "out"; category: TreasuryManualCategory }) =>
+    api<Data<TreasuryEntry>>("/treasury/entries", { method: "POST", body }).then(r => r.data),
+  transfer: (body: TreasuryMovement & { from_account_id: number; to_account_id: number }) =>
+    api<Data<TreasuryEntry[]>>("/treasury/transfers", { method: "POST", body }).then(r => r.data),
+  reverseEntry: (id: number, reason: string) =>
+    api<Data<TreasuryEntry[]>>(`/treasury/entries/${id}/reverse`, { method: "POST", body: { reason } }).then(r => r.data),
+  checks: (params: { account_id?: number; page?: number }) => api<Paginated<TreasuryCheck>>("/treasury/reconciliations", { query: { ...params } }),
+  createCheck: (body: { account_id: number; statement_date: string; statement_balance: string; note?: string }) =>
+    api<Data<TreasuryCheck>>("/treasury/reconciliations", { method: "POST", body }).then(r => r.data),
+  batches: (params: { status?: TreasuryBatchStatus; page?: number }) => api<Paginated<TreasuryBatch>>("/treasury/batches", { query: { ...params } }),
+  batch: (id: number) => api<Data<TreasuryBatchDetail>>(`/treasury/batches/${id}`).then(r => r.data),
+  saveBatch: (id: number | null, body: TreasuryBatchInput) =>
+    api<Data<TreasuryBatchDetail>>(id ? `/treasury/batches/${id}` : "/treasury/batches", { method: id ? "PUT" : "POST", body }).then(r => r.data),
+  approveBatch: (id: number, version: number) =>
+    api<Data<TreasuryBatchDetail>>(`/treasury/batches/${id}/approve`, { method: "POST", body: { version } }).then(r => r.data),
+  payBatch: (id: number, bank_reference: string) =>
+    api<Data<TreasuryBatchDetail>>(`/treasury/batches/${id}/pay`, { method: "POST", body: { bank_reference } }).then(r => r.data),
+  cancelBatch: (id: number, reason: string) =>
+    api<Data<TreasuryBatchDetail>>(`/treasury/batches/${id}/cancel`, { method: "POST", body: { reason } }).then(r => r.data),
+  payouts: (params: { type: PayoutType; state?: "available" | "on_hold" | "in_batch"; search?: string; page?: number; per_page?: number }) =>
+    api<Paginated<TreasuryPayout>>("/treasury/payouts", { query: { ...params } }),
+  hold: (payout_type: PayoutType, payout_id: number, reason: string) =>
+    api<Data<{ id: number }>>("/treasury/holds", { method: "POST", body: { payout_type, payout_id, reason } }).then(r => r.data),
+  release: (holdId: number) => api<Data<{ id: number }>>(`/treasury/holds/${holdId}/release`, { method: "POST" }).then(r => r.data),
 };
 
 // ── Support ─────────────────────────────────────────────────────────────

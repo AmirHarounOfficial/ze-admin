@@ -159,7 +159,7 @@ export const SUB_DASHBOARDS: SubDashboardConfig[] = [
       {
         group: "Financial Intelligence",
         items: [
-          { label: "Treasury Command Hub",   icon: <Wallet size={15} />,        page: "financial-treasury" },
+          { label: "Treasury",               icon: <Wallet size={15} />,        page: "financial-treasury" },
           { label: "Financial Reports",     icon: <FileBarChart2 size={15} />, page: "reports" },
           { label: "Transaction Ledger",    icon: <CreditCard size={15} />,    page: "transactions" },
         ],

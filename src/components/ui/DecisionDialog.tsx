@@ -5,7 +5,9 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { C } from "@/theme";
 import { t } from "@/i18n";
 import { ActionDialog, FieldLabel, inputCls, inputStyle } from "@/components/ui/ActionDialog";
+import { AccountSelect } from "@/components/treasury/shared";
 import { ApiError } from "@/api/client";
+import type { TreasuryAccountRef } from "@/api/types";
 
 export interface DecisionCopy {
   title: string;
@@ -17,22 +19,26 @@ export interface DecisionCopy {
   reason?: { label: string; placeholder?: string };
   /** Ask for an optional free-text reference, e.g. a bank transfer number. */
   reference?: { label: string; placeholder?: string };
+  /** Ask which treasury account paid, when `accounts` has any. */
+  account?: boolean;
 }
 
-export interface DecisionInput { reason?: string; reference?: string }
+export interface DecisionInput { reason?: string; reference?: string; account_id?: number }
 
 export function useDecision<D extends string>({
-  copy, run, invalidate, onDone,
+  copy, run, invalidate, onDone, accounts = [],
 }: {
   copy: Record<D, DecisionCopy>;
   run: (id: number, decision: D, input: DecisionInput) => Promise<unknown>;
   invalidate: string[][];
   onDone: (msg: string) => void;
+  accounts?: TreasuryAccountRef[];
 }) {
   const queryClient = useQueryClient();
   const [pending, setPending] = useState<{ id: number; label: string; decision: D } | null>(null);
   const [reason, setReason] = useState("");
   const [reference, setReference] = useState("");
+  const [account, setAccount] = useState("");
   const [error, setError] = useState<string | null>(null);
 
   const mutation = useMutation({
@@ -46,21 +52,27 @@ export function useDecision<D extends string>({
   });
 
   function close() {
-    setPending(null); setReason(""); setReference(""); setError(null);
+    setPending(null); setReason(""); setReference(""); setAccount(""); setError(null);
   }
 
   function start(id: number, decision: D, label: string) {
-    setPending({ id, decision, label }); setReason(""); setReference(""); setError(null);
+    setPending({ id, decision, label }); setReason(""); setReference(""); setAccount(""); setError(null);
   }
 
   function confirm() {
     if (!pending) return;
     const c = copy[pending.decision];
     if (c.reason && reason.trim().length < 3) { setError(t("Write a reason (at least 3 characters).")); return; }
+    const needsAccount = !!c.account && accounts.length > 0;
+    if (needsAccount && !account) { setError(t("Choose the treasury account that paid this.")); return; }
     mutation.mutate({
       id: pending.id,
       decision: pending.decision,
-      input: { reason: c.reason ? reason.trim() : undefined, reference: c.reference && reference.trim() ? reference.trim() : undefined },
+      input: {
+        reason: c.reason ? reason.trim() : undefined,
+        reference: c.reference && reference.trim() ? reference.trim() : undefined,
+        account_id: needsAccount ? Number(account) : undefined,
+      },
     });
   }
 
@@ -76,6 +88,12 @@ export function useDecision<D extends string>({
       error={error}
       onConfirm={confirm}
       onClose={() => { if (!mutation.isPending) close(); }}>
+      {c?.account && accounts.length > 0 && (
+        <div>
+          <FieldLabel>{t("Paid from")}</FieldLabel>
+          <AccountSelect accounts={accounts} value={account} onChange={setAccount} />
+        </div>
+      )}
       {c?.reason && (
         <div>
           <FieldLabel>{t(c.reason.label)}</FieldLabel>
