@@ -5,7 +5,7 @@ import { C } from "@/theme";
 import { t } from "@/i18n";
 
 export function ActionDialog({
-  open, title, description, confirmLabel, danger, busy, error, onConfirm, onClose, children,
+  open, title, description, confirmLabel, danger, busy, error, wide, onConfirm, onClose, children,
 }: {
   open: boolean;
   title: string;
@@ -14,6 +14,8 @@ export function ActionDialog({
   danger?: boolean;
   busy?: boolean;
   error?: string | null;
+  /** For dialogs that hold a list or table. */
+  wide?: boolean;
   onConfirm: () => void;
   onClose: () => void;
   children?: React.ReactNode;
@@ -30,7 +32,7 @@ export function ActionDialog({
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4" style={{ background: "rgba(15,23,42,0.45)" }}
       onMouseDown={e => { if (e.target === e.currentTarget && !busy) onClose(); }}>
-      <div role="dialog" aria-modal="true" aria-label={title} className="w-full max-w-md rounded-2xl border shadow-xl"
+      <div role="dialog" aria-modal="true" aria-label={title} className={`w-full rounded-2xl border shadow-xl max-h-[92vh] overflow-y-auto ${wide ? "max-w-3xl" : "max-w-md"}`}
         style={{ background: C.card, borderColor: C.border }}>
         <div className="flex items-start justify-between px-5 pt-5">
           <div>

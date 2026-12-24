@@ -22,6 +22,7 @@ export function StatusBadge({ status }: { status: string }) {
     processing:   { bg: C.blueLight,   text: C.blueMid,   label: "Processing" },
     open:         { bg: "#FEF3C7",     text: "#D97706",   label: "Open" },
     pending:      { bg: C.orangeLight, text: C.orange,    label: "Pending" },
+    draft:        { bg: C.blueLight,   text: C.blueMid,   label: "Draft" },
     preparing:    { bg: C.orangeLight, text: C.orange,    label: "Preparing" },
     hold:         { bg: C.orangeLight, text: C.orange,    label: "On Hold" },
     busy:         { bg: C.orangeLight, text: C.orange,    label: "Busy" },

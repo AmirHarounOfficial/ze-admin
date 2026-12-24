@@ -22,6 +22,9 @@ export type Permission =
   | "dashboard.finance.refunds.manage"
   | "dashboard.finance.payouts.manage"
   | "dashboard.finance.settings.manage"
+  | "dashboard.treasury.view"
+  | "dashboard.treasury.manage"
+  | "dashboard.treasury.approve"
   | "dashboard.support.view"
   | "dashboard.support.reply"
   | "dashboard.support.chats.view"
@@ -354,6 +357,9 @@ export interface ProviderPayout {
     id: number; name: string; company_name: string | null; email: string | null; phone: string | null;
     image_url: string | null; role: string | null; instapay: string | null;
   } | null;
+  /** Treasury state; absent on the response of a decision. */
+  hold?: PayoutHold | null;
+  batch?: PayoutBatchRef | null;
 }
 
 export type MarketerWithdrawalStatus = "pending" | "approved" | "rejected" | "cancelled";
@@ -369,6 +375,8 @@ export interface MarketerWithdrawal {
     id: number; code: string | null; instapay: string | null; available_profit: number | null;
     type: string | null; name: string | null; phone: string | null;
   } | null;
+  hold?: PayoutHold | null;
+  batch?: PayoutBatchRef | null;
 }
 
 export interface PayoutStats {
@@ -384,6 +392,120 @@ export interface FinanceSettings {
   payout_frequency: "daily" | "weekly" | "monthly";
   payout_day: string | null;
   payout_processing_days: number;
+}
+
+// ── Treasury (docs/TREASURY.md in the backend) ──────────────────────────
+export type TreasuryAccountType = "bank" | "wallet" | "cash";
+export type TreasuryManualCategory = "customer_collection" | "refund" | "bank_fee" | "tax" | "other";
+export type TreasuryCategory = TreasuryManualCategory | "provider_payout" | "marketer_payout" | "mixed_payout" | "transfer";
+export type TreasuryBatchStatus = "draft" | "approved" | "paid" | "cancelled";
+export type PayoutType = "provider" | "marketer";
+
+export interface PayoutHold { id: number; reason: string; held_at: string }
+export interface PayoutBatchRef { id: number; reference: string; status: TreasuryBatchStatus }
+export interface AdminRef { id: number; name: string | null }
+
+export interface TreasuryAccountRef { id: number; name: string; type: TreasuryAccountType; last4: string | null }
+
+export interface TreasuryAccount extends TreasuryAccountRef {
+  currency: string;
+  opening_balance: number;
+  opening_date: string;
+  balance: number;
+  closed_at: string | null;
+  last_check: { statement_date: string; difference: number } | null;
+}
+
+export interface TreasuryOverview {
+  currency: string;
+  cash: number;
+  owed: { total: number; provider_payouts: number; marketer_withdrawals: number; refunds: number };
+  on_hold: { amount: number; count: number };
+  after_owed: number;
+  customer_wallets: { total: number; verified: boolean };
+  open_batches: { draft: number; approved: number };
+  /** Today in Egypt, the latest date an entry can have. */
+  today: string;
+  accounts: TreasuryAccount[];
+}
+
+export interface TreasuryEntry {
+  id: number;
+  account: TreasuryAccountRef;
+  direction: "in" | "out";
+  amount: number;
+  category: TreasuryCategory;
+  entry_date: string;
+  reference: string | null;
+  note: string | null;
+  batch: { id: number; reference: string } | null;
+  payout: { type: PayoutType; id: number } | null;
+  /** The other account of a transfer. */
+  transfer_account: TreasuryAccountRef | null;
+  reversal_of: number | null;
+  reversed_by: number | null;
+  reversible: boolean;
+  admin: AdminRef | null;
+  created_at: string;
+}
+
+export interface TreasuryEntryPage extends Paginated<TreasuryEntry> {
+  meta: Paginated<TreasuryEntry>["meta"] & { totals: { in: number; out: number } };
+}
+
+export interface TreasuryPayout {
+  type: PayoutType;
+  id: number;
+  amount: number;
+  method: string | null;
+  status: string;
+  requested_at: string | null;
+  payee: { id: number; name: string | null; phone: string | null; instapay: string | null } | null;
+  hold: PayoutHold | null;
+  batch: PayoutBatchRef | null;
+  /** Providers only. A warning, not a limit: `unrecorded` lists income the platform doesn't record as earnings. */
+  earnings: {
+    earned: number; paid: number; available: number; pending_total: number; exceeds: boolean;
+    unrecorded: ("food" | "property" | "salon" | "parcel")[];
+  } | null;
+}
+
+export interface TreasuryBatch {
+  id: number;
+  reference: string;
+  status: TreasuryBatchStatus;
+  version: number;
+  account: TreasuryAccountRef;
+  total: number;
+  items_count: number;
+  note: string | null;
+  bank_reference: string | null;
+  cancel_reason: string | null;
+  created_by: AdminRef | null;
+  created_at: string;
+  approved_by: AdminRef | null;
+  approved_at: string | null;
+  paid_by: AdminRef | null;
+  paid_at: string | null;
+  cancelled_by: AdminRef | null;
+  cancelled_at: string | null;
+}
+
+export interface TreasuryBatchDetail extends TreasuryBatch {
+  /** `payout` is the request as it is now, null if its owner deleted it. */
+  items: { type: PayoutType; id: number; amount: number; payout: TreasuryPayout | null }[];
+}
+
+export interface TreasuryCheck {
+  id: number;
+  account: TreasuryAccountRef;
+  statement_date: string;
+  statement_balance: number;
+  ledger_balance: number;
+  difference: number;
+  note: string | null;
+  admin: AdminRef | null;
+  created_at: string;
 }
 
 // ── Support ─────────────────────────────────────────────────────────────

@@ -23,6 +23,7 @@ const ACTION_TONES: Record<string, { bg: string; text: string }> = {
   refund: { bg: C.orangeLight, text: C.orange },
   payout: { bg: C.greenLight, text: C.greenText },
   marketer_withdrawal: { bg: C.greenLight, text: C.greenText },
+  treasury: { bg: C.blueLight, text: C.blueMid },
   review: { bg: C.redLight, text: C.red },
 };
 

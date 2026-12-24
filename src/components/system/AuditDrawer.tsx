@@ -22,6 +22,11 @@ export function auditSubjectLink(action: string, type: string | null, id: number
     case "Refund": return "/financial/transactions";
     case "ProviderTransaction":
     case "MarketerWithdraw": return "/financial/payouts";
+    case "TreasuryBatch": return `/financial/treasury?tab=batches&batch=${id}`;
+    case "TreasuryEntry": return "/financial/treasury?tab=ledger";
+    case "TreasuryReconciliation": return "/financial/treasury?tab=reconciliation";
+    case "TreasuryAccount":
+    case "TreasuryHold": return "/financial/treasury";
     case "Setting": return action.startsWith("finance.") ? "/financial/commissions" : "/system/settings";
     case "Admin":
     case "Role": return action.startsWith("access.") ? "/system/permissions" : null;

@@ -9,6 +9,7 @@ import { Stat, SearchBar, TableWrapper, Th, Td, Avatar, StatusBadge, SkeletonRow
 import { EmptyRow, ErrorBlock, Pager } from "@/components/ui/DataStates";
 import { CountTabs } from "@/components/ui/Toolbar";
 import { ActionChip, DecisionCopy, useDecision } from "@/components/ui/DecisionDialog";
+import { PayoutLock } from "@/components/treasury/shared";
 import { financeApi } from "@/api/endpoints";
 import { useAuth } from "@/api/useAuth";
 import { useDebounced } from "@/api/useDebounced";
@@ -48,6 +49,7 @@ const PAYOUT_COPY: Record<"complete" | "reject", DecisionCopy> = {
   complete: {
     title: "Mark payout as paid", confirm: "Mark as paid", done: "Payout marked as paid.",
     description: "Send the money first, then confirm here. The provider's withdrawable balance goes down by this amount.",
+    account: true,
     reference: { label: "Transfer reference (optional)", placeholder: "e.g. bank or InstaPay transaction number" },
   },
   reject: {
@@ -68,13 +70,15 @@ function ProviderPayouts() {
   const params = { status: status === "all" ? undefined : status, search: debounced.trim() || undefined, page, per_page: 20 };
   const list = useQuery({ queryKey: ["finance", "payouts", params], queryFn: () => financeApi.payouts(params), placeholderData: keepPreviousData });
 
+  const canManage = can("dashboard.finance.payouts.manage");
+  const accounts = useQuery({ queryKey: ["finance", "payout-accounts"], queryFn: financeApi.payoutAccounts, enabled: canManage });
   const decision = useDecision<"complete" | "reject">({
     copy: PAYOUT_COPY,
     run: (id, d, input) => financeApi.decidePayout(id, d, input),
-    invalidate: [["finance"]],
+    invalidate: [["finance"], ["treasury"]],
     onDone: showToast,
+    accounts: accounts.data,
   });
-  const canManage = can("dashboard.finance.payouts.manage");
 
   return (
     <div className="space-y-3">
@@ -117,7 +121,7 @@ function ProviderPayouts() {
                     <Td><span className="text-xs" style={{ color: C.textMuted }}>{dateTime(p.requested_at)}</span></Td>
                     <Td><StatusBadge status={p.status} /></Td>
                     <Td>
-                      {p.status === "pending" && canManage ? (
+                      {p.hold || p.batch ? <PayoutLock hold={p.hold} batch={p.batch} /> : p.status === "pending" && canManage ? (
                         <div className="flex items-center gap-1">
                           <ActionChip tone="green" onClick={() => decision.start(p.id, "complete", `${name} · ${money(p.amount)}`)}><CheckCircle2 size={12} />{t("Mark Paid")}</ActionChip>
                           <ActionChip tone="red" onClick={() => decision.start(p.id, "reject", `${name} · ${money(p.amount)}`)}><XCircle size={12} />{t("Reject")}</ActionChip>
@@ -140,6 +144,7 @@ const MARKETER_COPY: Record<"approve" | "reject", DecisionCopy> = {
   approve: {
     title: "Approve withdrawal", confirm: "Approve & mark paid", done: "Withdrawal approved.",
     description: "Send the money to the marketer's InstaPay first, then confirm here.",
+    account: true,
     reference: { label: "Transfer reference (optional)", placeholder: "e.g. InstaPay transaction number" },
   },
   reject: {
@@ -159,13 +164,15 @@ function MarketerWithdrawals() {
   const params = { status: status === "all" ? undefined : status, search: debounced.trim() || undefined, page, per_page: 20 };
   const list = useQuery({ queryKey: ["finance", "marketer-withdrawals", params], queryFn: () => financeApi.marketerWithdrawals(params), placeholderData: keepPreviousData });
 
+  const canManage = can("dashboard.finance.payouts.manage");
+  const accounts = useQuery({ queryKey: ["finance", "payout-accounts"], queryFn: financeApi.payoutAccounts, enabled: canManage });
   const decision = useDecision<"approve" | "reject">({
     copy: MARKETER_COPY,
     run: (id, d, input) => financeApi.decideMarketerWithdrawal(id, d, input),
-    invalidate: [["finance"]],
+    invalidate: [["finance"], ["treasury"]],
     onDone: showToast,
+    accounts: accounts.data,
   });
-  const canManage = can("dashboard.finance.payouts.manage");
 
   return (
     <div className="space-y-3">
@@ -204,7 +211,7 @@ function MarketerWithdrawals() {
                     <Td><span className="text-xs" style={{ color: C.textMuted }}>{dateTime(w.requested_at)}</span></Td>
                     <Td><StatusBadge status={w.status} /></Td>
                     <Td>
-                      {w.status === "pending" && canManage ? (
+                      {w.hold || w.batch ? <PayoutLock hold={w.hold} batch={w.batch} /> : w.status === "pending" && canManage ? (
                         <div className="flex items-center gap-1">
                           <ActionChip tone="green" onClick={() => decision.start(w.id, "approve", `${name} · ${money(w.amount)}`)}><CheckCircle2 size={12} />{t("Approve")}</ActionChip>
                           <ActionChip tone="red" onClick={() => decision.start(w.id, "reject", `${name} · ${money(w.amount)}`)}><XCircle size={12} />{t("Reject")}</ActionChip>

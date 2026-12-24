@@ -75,7 +75,7 @@ import { PayoutsPage } from "@/pages/finance/PayoutsPage";
 import { ReportsPage } from "@/pages/finance/ReportsPage";
 import { MarketersPage } from "@/pages/finance/MarketersPage";
 import { MarketerDetailPage } from "@/pages/finance/MarketerDetailPage";
-import { TreasuryCommandPage } from "@/pages/finance/TreasuryCommandPage";
+import { TreasuryPage } from "@/pages/finance/TreasuryPage";
 import { AffiliateEnginePage } from "@/pages/finance/AffiliateEnginePage";
 
 // Support
@@ -208,7 +208,7 @@ export const router = createBrowserRouter([
       { path: "operations/parcel-delivery/parcels/:id", element: <ParcelTrackPage /> },
 
       // Finance
-      { path: "financial/treasury", element: <TreasuryCommandPage /> },
+      { path: "financial/treasury", element: <TreasuryPage /> },
       { path: "financial/transactions", element: <TransactionsPage /> },
       { path: "financial/transactions/:id", element: <TransactionDetailPage /> },
       { path: "financial/commissions", element: <CommissionsPage /> },
