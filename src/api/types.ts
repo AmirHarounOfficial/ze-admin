@@ -27,7 +27,7 @@ export type Permission =
   | "dashboard.treasury.approve"
   | "dashboard.hr.view"
   | "dashboard.hr.manage"
-  | "dashboard.hr.leave.approve"
+  | "dashboard.hr.leave.approve" | "dashboard.erp.view" | "dashboard.erp.manage" | "dashboard.erp.approve"
   | "dashboard.support.view"
   | "dashboard.support.reply"
   | "dashboard.support.chats.view"
@@ -400,7 +400,7 @@ export interface FinanceSettings {
 // ── Treasury (docs/TREASURY.md in the backend) ──────────────────────────
 export type TreasuryAccountType = "bank" | "wallet" | "cash";
 export type TreasuryManualCategory = "customer_collection" | "refund" | "bank_fee" | "tax" | "other";
-export type TreasuryCategory = TreasuryManualCategory | "provider_payout" | "marketer_payout" | "mixed_payout" | "transfer";
+export type TreasuryCategory = TreasuryManualCategory | "provider_payout" | "marketer_payout" | "mixed_payout" | "transfer" | "expense";
 export type TreasuryBatchStatus = "draft" | "approved" | "paid" | "cancelled";
 export type PayoutType = "provider" | "marketer";
 
@@ -443,6 +443,8 @@ export interface TreasuryEntry {
   note: string | null;
   batch: { id: number; reference: string } | null;
   payout: { type: PayoutType; id: number } | null;
+  /** The company expense it paid, while that payment stands. */
+  expense: { id: number; reference: string } | null;
   /** The other account of a transfer. */
   transfer_account: TreasuryAccountRef | null;
   reversal_of: number | null;
@@ -1694,7 +1696,9 @@ export interface HrEmployee {
   is_self: boolean;
 }
 
-export interface HrEmployeeDetail extends HrEmployee { reports: HrPerson[] }
+export interface HrEmployeeDetail extends HrEmployee {
+  /** Company equipment they still have. */
+  equipment: { id: number; tag: string; name: string }[]; reports: HrPerson[] }
 
 export interface HrEmployeeInput {
   employee_number: string; name_en: string; name_ar: string; job_title: string; department_id: number | null; manager_id: number | null;
@@ -1748,4 +1752,111 @@ export interface HrSettings {
 export interface HrSettingsInput {
   annual_first_year: number; annual_after_one_year: number; annual_after_ten_years: number; weekly_days_off: number[];
   leave_types: Partial<Record<LeaveTypeCode, number | null>>;
+}
+
+// ── ERP (docs/ERP.md in the backend) ────────────────────────────────────
+export type ExpenseCategory = "software" | "telecom" | "marketing" | "rent" | "equipment" | "professional" | "travel" | "other";
+export type ExpenseStatus = "draft" | "approved" | "paid" | "cancelled";
+export type ExpenseFilterStatus = ExpenseStatus | "unpaid" | "overdue" | "to_approve";
+
+export interface ErpSupplierRef { id: number; name: string; tax_number: string | null; archived: boolean }
+export interface DepartmentRef { id: number; name_en: string; name_ar: string }
+export interface ExpenseFile { id: number; name: string; mime: string; size: number }
+
+export interface ErpExpense {
+  id: number;
+  reference: string;
+  category: ExpenseCategory;
+  description: string;
+  supplier: ErpSupplierRef | null;
+  department: DepartmentRef | null;
+  amount: number;
+  vat_amount: number | null;
+  tax_withheld: number | null;
+  /** amount without the withheld tax: what leaves the account. */
+  payable: number;
+  original_amount: number | null;
+  original_currency: string | null;
+  invoice_number: string | null;
+  bill_date: string;
+  due_date: string | null;
+  status: ExpenseStatus;
+  /** Sent back when approving and paying, so a changed draft is refused. */
+  version: number;
+  needs_approval: boolean;
+  overdue: boolean;
+  is_own: boolean;
+  created_by: AdminRef | null;
+  created_at: string;
+  approved_by: AdminRef | null;
+  approved_at: string | null;
+  payment: { account: TreasuryAccountRef; date: string; reference: string | null; entry_id: number; by: AdminRef | null } | null;
+  cancelled_by: AdminRef | null;
+  cancelled_at: string | null;
+  cancel_reason: string | null;
+  files: ExpenseFile[];
+}
+
+/** Amounts are decimal strings, so no cents are lost on the way. */
+export interface ErpExpenseInput {
+  category: ExpenseCategory; description: string; supplier_id: number | null; department_id: number | null;
+  amount: string; vat_amount: string | null; tax_withheld: string | null; original_amount: string | null; original_currency: string | null;
+  invoice_number: string | null; bill_date: string; due_date: string | null;
+}
+
+export interface ErpStats { to_approve: number; overdue: number; renewals: number }
+
+export interface ErpOptions {
+  today: string;
+  /** null = every expense needs approval. */
+  approval_limit: number | null;
+  suppliers: ErpSupplierRef[];
+  departments: DepartmentRef[];
+  /** Empty without the permission to use them. */
+  employees: HrPerson[];
+  accounts: TreasuryAccountRef[];
+}
+
+export interface ErpSummary {
+  year: number;
+  total: number;
+  months: { month: number; paid: number; unpaid: number }[];
+  by_category: { category: ExpenseCategory; total: number }[];
+  by_department: { department: DepartmentRef | null; total: number }[];
+  owed: { count: number; amount: number };
+  overdue: { count: number; amount: number };
+}
+
+export interface ErpSupplierInput {
+  name: string; contact_name: string | null; phone: string | null; email: string | null;
+  tax_number: string | null; renewal_date: string | null; note: string | null;
+}
+export interface ErpSupplier extends ErpSupplierInput { id: number; archived_at: string | null; billed_this_year: number; owed: number }
+
+export type EquipmentType = "computer" | "phone" | "network" | "furniture" | "vehicle" | "other";
+export type EquipmentStatus = "in_use" | "in_storage" | "repair" | "disposed";
+
+export interface Equipment {
+  id: number;
+  tag: string;
+  name: string;
+  type: EquipmentType;
+  serial_number: string | null;
+  purchase_date: string | null;
+  cost: number | null;
+  expense: { id: number; reference: string } | null;
+  note: string | null;
+  status: EquipmentStatus;
+  employee: HrPerson | null;
+  place: string | null;
+}
+export interface EquipmentMove { id: number; status: EquipmentStatus; employee: HrPerson | null; place: string | null; note: string | null; admin: string | null; created_at: string }
+export interface EquipmentDetail extends Equipment { moves: EquipmentMove[] }
+export interface EquipmentPage extends Paginated<Equipment> {
+  meta: Paginated<Equipment>["meta"] & { counts: Record<EquipmentStatus | "held_by_left", number> };
+}
+export interface EquipmentPlace { status: EquipmentStatus; employee_id: number | null; place: string | null }
+export interface EquipmentInput extends Partial<EquipmentPlace> {
+  tag: string; name: string; type: EquipmentType; serial_number: string | null; purchase_date: string | null;
+  cost: string | null; expense_reference: string | null; note: string | null;
 }

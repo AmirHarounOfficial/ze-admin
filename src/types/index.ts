@@ -11,7 +11,7 @@ export type Page =
   | "support" | "chat" | "support-command" | "support-feedback"
   | "reviews" | "banners" | "translations" | "settings" | "permissions" | "audit" | "integrations" | "system-security"
   | "hrm-employees" | "hrm-departments" | "hrm-leaves" | "hrm-settings"
-  | "erp-dashboard" | "erp-budget" | "erp-vendors" | "erp-assets" | "erp-procurement" | "erp-lifecycle"
+  | "erp-expenses" | "erp-suppliers" | "erp-equipment"
   | "my-profile" | "account-security";
 
 export type NavItem = {

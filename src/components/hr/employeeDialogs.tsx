@@ -85,7 +85,7 @@ export function EmployeeDialog({ employee: e, onClose, onDone }: { employee?: Hr
   );
 }
 
-export function MarkLeftDialog({ employee: e, onClose, onDone }: Common & { employee: HrEmployee }) {
+export function MarkLeftDialog({ employee: e, onClose, onDone }: Common & { employee: HrEmployeeDetail }) {
   const [leftOn, setLeftOn] = useState(cairoToday());
   const [reason, setReason] = useState("");
   const a = useHrAction(() => hrApi.markLeft(e.id, { left_on: leftOn, reason: reason.trim() }), () => { onDone(t("Employee marked as left.")); onClose(); });
@@ -95,6 +95,7 @@ export function MarkLeftDialog({ employee: e, onClose, onDone }: Common & { empl
       onConfirm={() => reason.trim().length < 3 ? a.setError(t("Write a reason (at least 3 characters).")) : a.submit()}>
       <Field label="Last day"><Text type="date" value={leftOn} onChange={setLeftOn} min={e.start_date} max={cairoToday()} /></Field>
       <Field label="Reason"><Text value={reason} onChange={setReason} dir="auto" maxLength={500} autoFocus /></Field>
+      {e.equipment.length > 0 && <Notice tone="warn">{t("They still have company equipment")}: <bdi>{e.equipment.map(x => `${x.name} (${x.tag})`).join(t(", "))}</bdi></Notice>}
       {e.admin?.active && <Notice tone="warn">{t("Their dashboard login stays active. Turn it off separately in Access Control.")}</Notice>}
     </ActionDialog>
   );

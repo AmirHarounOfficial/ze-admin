@@ -1,13 +1,13 @@
 import React, { useState, useEffect, useRef } from "react";
 import { useNavigate } from "react-router";
-import { Building2, Wallet, Ticket, Bell, CalendarClock, X } from "lucide-react";
+import { Building2, Wallet, Ticket, Bell, CalendarClock, FileSignature, Receipt, X } from "lucide-react";
 import { C } from "@/theme";
 import { t } from "@/i18n";
 import { useNavBadges } from "@/api/useNavBadges";
 import { PAGE_URLS } from "@/constants/navigation";
 import { Page } from "@/types";
 
-type AttentionType = "all" | "provider" | "finance" | "support" | "hr";
+type AttentionType = "all" | "provider" | "finance" | "support" | "hr" | "erp";
 
 /**
  * Work waiting on an admin, one row per live sidebar badge. The admin API has
@@ -19,6 +19,8 @@ const ATTENTION: { page: Page; type: Exclude<AttentionType, "all">; title: strin
   { page: "payouts",         type: "finance",  title: "Payout requests pending",          body: "Provider payouts and marketer withdrawals waiting for approval", icon: <Wallet size={14} />,    color: "#10b981" },
   { page: "support",         type: "support",  title: "Tickets waiting on support",       body: "New tickets and tickets awaiting an agent reply",               icon: <Ticket size={14} />,    color: "#f59e0b" },
   { page: "hrm-leaves",      type: "hr",       title: "Leave requests to decide",         body: "Staff leave requests waiting for approval or rejection",       icon: <CalendarClock size={14} />, color: "#7c3aed" },
+  { page: "erp-expenses",    type: "erp",      title: "Company expenses",                 body: "Expenses waiting for approval or past their due date",         icon: <Receipt size={14} />,       color: "#0284c7" },
+  { page: "erp-suppliers",   type: "erp",      title: "Supplier contracts to renew",      body: "Contracts that renew within 30 days or whose date has passed", icon: <FileSignature size={14} />, color: "#0284c7" },
 ];
 
 /** Total of everything waiting on the signed-in admin; drives the bell count. */
@@ -54,6 +56,7 @@ export function NotificationsDropdown({ onClose }: { onClose: () => void }) {
     { key: "finance",  label: "Finance" },
     { key: "support",  label: "Support" },
     { key: "hr",       label: "Staff leave" },
+    { key: "erp",      label: "Expenses" },
   ];
   const visible = filter === "all" ? items : items.filter(a => a.type === filter);
 

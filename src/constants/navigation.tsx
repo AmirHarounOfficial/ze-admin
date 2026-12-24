@@ -1,9 +1,9 @@
 import React from "react";
 import {
-  LayoutDashboard, Map, Navigation, Users, Building2, ShieldCheck, UserCog, HardHat, Bike,
+  Receipt, Laptop, LayoutDashboard, Map, Navigation, Users, Building2, ShieldCheck, UserCog, HardHat, Bike,
   Home, Wrench, Car, UtensilsCrossed, Pizza, Package, Truck, CreditCard, Wallet, Calculator,
   Megaphone, FileBarChart2, Ticket, MessageSquare, Star, FileText, Globe, User, Calendar,
-  Layers, Database, Settings, KeyRound, Plug, ScrollText, Users2, ShieldAlert,
+  Layers, Settings, KeyRound, Plug, ScrollText, Users2, ShieldAlert,
 } from "lucide-react";
 import { Page, NavItem } from "@/types";
 
@@ -32,10 +32,7 @@ export const PAGE_TITLES: Record<Page, string> = {
   audit: "Audit Logs Ledger", "system-security": "Security Command Center & Threat Audit",
   "hrm-employees": "Employees", "hrm-departments": "Departments",
   "hrm-leaves": "Leave Requests", "hrm-settings": "Leave settings",
-  "erp-dashboard": "ERP Dashboard",
-  "erp-budget": "Budget & Finance", "erp-vendors": "Vendors", "erp-assets": "Assets",
-  "erp-procurement": "Procurement & Vendor Ledger",
-  "erp-lifecycle": "Asset Depreciation & Lifecycle",
+  "erp-expenses": "Expenses", "erp-suppliers": "Suppliers", "erp-equipment": "Equipment",
   "my-profile": "My Profile", "account-security": "Account Security",
 };
 
@@ -84,12 +81,9 @@ export const PAGE_URLS: Record<Page, string> = {
   "hrm-departments":    "/hrm/departments",
   "hrm-leaves":         "/hrm/leaves",
   "hrm-settings":       "/hrm/settings",
-  "erp-dashboard":      "/erp/dashboard",
-  "erp-budget":         "/erp/budget",
-  "erp-vendors":        "/erp/vendors",
-  "erp-assets":         "/erp/assets",
-  "erp-procurement":    "/erp/procurement",
-  "erp-lifecycle":      "/erp/lifecycle",
+  "erp-expenses":       "/erp/expenses",
+  "erp-suppliers":      "/erp/suppliers",
+  "erp-equipment":      "/erp/equipment",
   "my-profile":         "/account/profile",
   "account-security":   "/account/security",
 };
@@ -127,8 +121,7 @@ export function getPageFromPathname(pathname: string): Page {
   if (pathname.startsWith("/support/feedback")) return "support-feedback";
   if (pathname.startsWith("/system/security")) return "system-security";
   if (pathname.startsWith("/hrm/employees/")) return "hrm-employees";
-  if (pathname.startsWith("/erp/procurement")) return "erp-procurement";
-  if (pathname.startsWith("/erp/lifecycle")) return "erp-lifecycle";
+  if (pathname.startsWith("/erp/expenses/")) return "erp-expenses";
   return URL_TO_PAGE[pathname] ?? "overview";
 }
 
@@ -221,12 +214,9 @@ export const NAV_GROUPS: { group: string; items: NavItem[] }[] = [
       {
         label: "Enterprise Resource", icon: <Layers size={15} />,
         children: [
-          { label: "ERP Dashboard",    icon: <LayoutDashboard size={14} />, page: "erp-dashboard" },
-          { label: "Budget & Finance", icon: <Calculator size={14} />,      page: "erp-budget"    },
-          { label: "Vendors",          icon: <Building2 size={14} />,       page: "erp-vendors"   },
-          { label: "Assets",           icon: <Database size={14} />,        page: "erp-assets"    },
-          { label: "Procurement & POs", icon: <FileText size={14} />,       page: "erp-procurement" },
-          { label: "Asset Lifecycle",  icon: <Database size={14} />,        page: "erp-lifecycle" },
+          { label: "Expenses", icon: <Receipt size={14} />, page: "erp-expenses" },
+          { label: "Suppliers", icon: <Building2 size={14} />, page: "erp-suppliers" },
+          { label: "Equipment", icon: <Laptop size={14} />, page: "erp-equipment" },
         ],
       },
     ],

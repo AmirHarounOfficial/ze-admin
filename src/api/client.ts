@@ -29,12 +29,23 @@ interface RequestOptions {
 let refreshing: Promise<boolean> | null = null;
 
 export async function api<T>(path: string, options: RequestOptions = {}): Promise<T> {
+  return parse<T>(await request(path, options));
+}
+
+/** A file that needs the bearer token, so a plain link can't fetch it. */
+export async function apiBlob(path: string): Promise<Blob> {
+  const res = await request(path);
+  return res.ok ? res.blob() : parse<Blob>(res);
+}
+
+/** Sends with one silent token refresh; any other 401 signs out. */
+async function request(path: string, options: RequestOptions = {}): Promise<Response> {
   const res = await send(path, options);
 
   if (res.status === 401 && !options.anonymous) {
     const body = await res.clone().json().catch(() => null);
     if (body?.error?.code === "token_expired" && (await refreshToken())) {
-      return parse<T>(await send(path, options));
+      return send(path, options);
     }
     session.clear();
     if (!window.location.pathname.startsWith("/login")) {
@@ -42,7 +53,7 @@ export async function api<T>(path: string, options: RequestOptions = {}): Promis
     }
   }
 
-  return parse<T>(res);
+  return res;
 }
 
 function send(path: string, { method = "GET", query, body, anonymous }: RequestOptions): Promise<Response> {

@@ -1,5 +1,5 @@
 // One function per admin API endpoint.
-import { api } from "./client";
+import { api, apiBlob } from "./client";
 import type {
   AdminProfile, BookingDetail, BookingRow, BookingStats, BookingStatusChangeResult, BookingTransitions, FinanceReportPoint, FinanceSettings, FinanceSummary, LedgerBooking,
   MarketerWithdrawal, MarketerWithdrawalStatus, PaymentRow, PaymentSource, PayoutStats, PayoutStatus, ProviderPayout,
@@ -21,6 +21,8 @@ import type {
   AdminActivityPage, AffiliateProgram, MarketerDetail, MarketerStats, MarketerStatus, MarketerSubscriberRow, MarketerSummary, MarketerType,
   HrBalance, HrDepartment, HrEmployeeDetail, HrEmployee, HrEmployeeInput, HrHoliday, HrLeave, HrSettings, HrSettingsInput, HrStats,
   LeaveInput, LeavePreview, LeaveStatus, LeaveTypeCode,
+  EquipmentDetail, EquipmentInput, EquipmentPage, EquipmentPlace, EquipmentStatus, EquipmentType, ErpExpense, ErpExpenseInput, ErpOptions, ErpStats, ErpSummary, ErpSupplier, ErpSupplierInput,
+  ExpenseCategory, ExpenseFilterStatus,
 } from "./types";
 
 type Data<T> = { data: T };
@@ -532,4 +534,48 @@ export const hrApi = {
   confirmSettings: () => api<Data<HrSettings>>("/hr/settings/confirm", { method: "POST" }).then(r => r.data),
   addHoliday: (body: { date: string; name_en: string; name_ar: string }) => api<Data<HrHoliday>>("/hr/holidays", { method: "POST", body }),
   deleteHoliday: (id: number) => api<Data<{ deleted: boolean }>>(`/hr/holidays/${id}`, { method: "DELETE" }),
+};
+
+// ── ERP: company expenses, suppliers and equipment ──────────────────────
+export interface ErpExpenseFilters {
+  status?: ExpenseFilterStatus; category?: ExpenseCategory; supplier_id?: number; department_id?: number; from?: string; to?: string; search?: string;
+}
+export interface EquipmentListParams { search?: string; type?: EquipmentType; status?: EquipmentStatus | "held_by_left"; page?: number }
+
+const expenseCall = (path: string, method: "POST" | "PUT" | "DELETE" = "POST", body?: unknown) =>
+  api<Data<ErpExpense>>(`/erp/expenses${path}`, { method, body }).then(r => r.data);
+
+export const erpApi = {
+  stats: () => api<Data<ErpStats>>("/erp/stats").then(r => r.data),
+  options: () => api<Data<ErpOptions>>("/erp/options").then(r => r.data),
+  summary: (year: number) => api<Data<ErpSummary>>("/erp/summary", { query: { year } }).then(r => r.data),
+  setApprovalLimit: (approval_limit: string | null) => api<Data<{ approval_limit: number | null }>>("/erp/settings", { method: "PUT", body: { approval_limit } }),
+
+  expenses: (params: ErpExpenseFilters & { page?: number }) => api<Paginated<ErpExpense>>("/erp/expenses", { query: { ...params } }),
+  exportExpenses: (params: ErpExpenseFilters) => api<Data<ErpExpense[]>>("/erp/expenses/export", { query: { ...params } }).then(r => r.data),
+  expense: (id: number | string) => api<Data<ErpExpense>>(`/erp/expenses/${id}`).then(r => r.data),
+  createExpense: (body: ErpExpenseInput) => expenseCall("", "POST", body),
+  updateExpense: (id: number, body: ErpExpenseInput) => expenseCall(`/${id}`, "PUT", body),
+  approveExpense: (id: number, version: number) => expenseCall(`/${id}/approve`, "POST", { version }),
+  payExpense: (id: number, body: { version: number; account_id: number; payment_date: string; bank_reference: string | null }) => expenseCall(`/${id}/pay`, "POST", body),
+  undoPayment: (id: number, reason: string) => expenseCall(`/${id}/undo-payment`, "POST", { reason }),
+  cancelExpense: (id: number, reason: string) => expenseCall(`/${id}/cancel`, "POST", { reason }),
+  addExpenseFile: (id: number, file: File) => {
+    const form = new FormData();
+    form.append("file", file);
+    return expenseCall(`/${id}/files`, "POST", form);
+  },
+  removeExpenseFile: (id: number, file: number) => expenseCall(`/${id}/files/${file}`, "DELETE"),
+  expenseFile: (id: number, file: number) => apiBlob(`/erp/expenses/${id}/files/${file}`),
+
+  suppliers: (params: { search?: string; status?: "active" | "archived"; page?: number }) => api<Paginated<ErpSupplier>>("/erp/suppliers", { query: { ...params } }),
+  saveSupplier: (id: number | null, body: ErpSupplierInput) =>
+    api<Data<ErpSupplier>>(id ? `/erp/suppliers/${id}` : "/erp/suppliers", { method: id ? "PUT" : "POST", body }),
+  archiveSupplier: (id: number, archived: boolean) => api<Data<ErpSupplier>>(`/erp/suppliers/${id}/archive`, { method: "POST", body: { archived } }),
+
+  equipment: (params: EquipmentListParams) => api<EquipmentPage>("/erp/equipment", { query: { ...params } }),
+  oneEquipment: (id: number) => api<Data<EquipmentDetail>>(`/erp/equipment/${id}`).then(r => r.data),
+  saveEquipment: (id: number | null, body: EquipmentInput) =>
+    api<Data<EquipmentDetail>>(id ? `/erp/equipment/${id}` : "/erp/equipment", { method: id ? "PUT" : "POST", body }),
+  moveEquipment: (id: number, body: EquipmentPlace & { note: string | null }) => api<Data<EquipmentDetail>>(`/erp/equipment/${id}/move`, { method: "POST", body }),
 };
