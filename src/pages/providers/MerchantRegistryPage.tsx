@@ -7,7 +7,9 @@ import { RootCtx } from "@/types";
 import { SearchBar, TableWrapper, Th, Td, SkeletonRow, Avatar, StatusBadge, ModuleTag } from "@/components/ui/CommonUI";
 import { EmptyRow, ErrorBlock, Pager } from "@/components/ui/DataStates";
 import { ProviderActionButtons, useProviderAction } from "@/components/providers/ProviderActions";
+import { ExportButton } from "@/components/ui/ExportButton";
 import { providersApi, ProviderListParams } from "@/api/endpoints";
+import { providersCsv } from "@/api/exports";
 import { useDebounced } from "@/api/useDebounced";
 import { date, localized, num } from "@/api/format";
 import type { ProviderStatus } from "@/api/types";
@@ -56,6 +58,7 @@ export function MerchantRegistryPage() {
           ))}
         </div>
         <SearchBar placeholder={t("Search by name, company, email, phone…")} value={search} onChange={v => { setSearch(v); setPage(1); }} />
+        <ExportButton sheet={providersCsv} load={paging => providersApi.list({ ...params, ...paging })} />
       </div>
 
       {list.isError ? <ErrorBlock error={list.error} onRetry={() => list.refetch()} /> : (

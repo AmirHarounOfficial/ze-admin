@@ -7,7 +7,9 @@ import { t } from "@/i18n";
 import { Stat, SearchBar, TableWrapper, Th, Td, Avatar, ModuleTag, StarRating, StatusBadge, SkeletonRow } from "@/components/ui/CommonUI";
 import { EmptyRow, ErrorBlock, Pager } from "@/components/ui/DataStates";
 import { CountTabs, FilterSelect, RefreshButton } from "@/components/ui/Toolbar";
+import { ExportButton } from "@/components/ui/ExportButton";
 import { handymenApi, type HandymanListParams } from "@/api/endpoints";
+import { handymenCsv } from "@/api/exports";
 import { useDebounced } from "@/api/useDebounced";
 import { date, localized, num } from "@/api/format";
 import type { HandymanArea, ProviderStatus } from "@/api/types";
@@ -55,6 +57,7 @@ export function HandymanPage() {
             options={[{ value: "all", label: "All companies" }, ...s.companies.map(c => ({ value: String(c.id), label: `${c.name} (${c.handymen})` }))]} />
         )}
         <SearchBar placeholder={t("Search by name, phone, email or skill…")} value={search} onChange={v => { setSearch(v); setPage(1); }} />
+        <ExportButton sheet={handymenCsv} load={paging => handymenApi.list({ ...params, ...paging })} />
         <RefreshButton busy={list.isFetching} onClick={() => { list.refetch(); stats.refetch(); }} />
       </div>
 

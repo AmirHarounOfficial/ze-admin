@@ -9,7 +9,9 @@ import { t } from "@/i18n";
 import { SearchBar, SkeletonRow, Stat, StatusBadge, TableWrapper, Td, Th } from "@/components/ui/CommonUI";
 import { EmptyRow, ErrorBlock, Pager } from "@/components/ui/DataStates";
 import { FilterSelect, RefreshButton } from "@/components/ui/Toolbar";
+import { ExportButton } from "@/components/ui/ExportButton";
 import { roadsideApi } from "@/api/endpoints";
+import { captainsCsv } from "@/api/exports";
 import { useDebounced } from "@/api/useDebounced";
 import { date, money, num } from "@/api/format";
 
@@ -42,6 +44,7 @@ export function CaptainsPage() {
           { value: "all", label: "All captains" }, { value: "1", label: "Street assistance on" }, { value: "0", label: "Street assistance off" },
         ]} />
         <SearchBar placeholder={t("Search by name, company, phone or email…")} value={search} onChange={v => { setSearch(v); setPage(1); }} />
+        <ExportButton sheet={captainsCsv} load={paging => roadsideApi.captains({ ...params, ...paging })} />
         <RefreshButton busy={list.isFetching} onClick={() => { list.refetch(); stats.refetch(); }} />
       </div>
 

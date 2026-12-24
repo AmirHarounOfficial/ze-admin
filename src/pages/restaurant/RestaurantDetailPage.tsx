@@ -1,5 +1,5 @@
 // One restaurant: profile, halls and tables, reservation and order settings, menu, and its
-// reservations and delivery orders. Read-only.
+// reservations and delivery orders. Only the floor plans can be changed.
 import React, { useState } from "react";
 import { Navigate, useNavigate, useParams } from "react-router";
 import { useQuery } from "@tanstack/react-query";
@@ -12,6 +12,8 @@ import { CountTabs } from "@/components/ui/Toolbar";
 import { EmptyNote, Panel } from "@/components/service-modules/Panels";
 import { ReservationsTable } from "@/components/restaurant/ReservationsTable";
 import { FoodOrdersTable } from "@/components/food-delivery/FoodOrdersTable";
+import { FloorPlan } from "@/components/restaurant/FloorPlan";
+import { useAuth } from "@/api/useAuth";
 import { restaurantsApi } from "@/api/endpoints";
 import { codeLabel, duration, localized, money, num } from "@/api/format";
 import type { RestaurantDetail } from "@/api/types";
@@ -188,6 +190,7 @@ function Overview({ r }: { r: RestaurantDetail }) {
 }
 
 function Floor({ r }: { r: RestaurantDetail }) {
+  const canArrange = useAuth().can("dashboard.bookings.floor_plans.manage");
   if (r.halls.length === 0) return <Panel title="Halls & tables"><EmptyNote label="This restaurant has no halls set up for table reservations." /></Panel>;
   return (
     <div className="grid grid-cols-1 xl:grid-cols-2 gap-4">
@@ -199,16 +202,12 @@ function Floor({ r }: { r: RestaurantDetail }) {
             {h.default_duration_min !== null && <> · {t("Default reservation")} {duration(h.default_duration_min)}</>}
           </div>
           {h.tables.length === 0 ? <EmptyNote label="No tables in this hall." /> : (
-            <div className="grid grid-cols-3 sm:grid-cols-4 gap-2">
-              {h.tables.map(tb => (
-                <div key={tb.id} className="rounded-lg border p-2 text-center" title={tb.shape ?? undefined}
-                  style={{ borderColor: C.border, background: tb.is_active && tb.is_bookable ? C.bg : "transparent", opacity: tb.is_active ? 1 : 0.5 }}>
-                  <div className="text-xs font-bold font-mono" style={{ color: C.textPrimary }}>{tb.code}</div>
-                  <div className="text-[11px]" style={{ color: C.textSecondary }}>{tb.capacity} {t("seats")}</div>
-                  {!tb.is_bookable && <div className="text-[10px]" style={{ color: C.orange }}>{t("Not bookable")}</div>}
-                </div>
-              ))}
-            </div>
+            <>
+              <FloorPlan hall={h} editable={canArrange} />
+              {h.tables.some(tb => !tb.is_active || !tb.is_bookable) && (
+                <div className="text-[11px] mt-2" style={{ color: C.textMuted }}>{t("Dashed tables can't be booked.")}</div>
+              )}
+            </>
           )}
         </Panel>
       ))}

@@ -23,7 +23,7 @@ import type {
   LeaveInput, LeavePreview, LeaveStatus, LeaveTypeCode,
   EquipmentDetail, EquipmentInput, EquipmentPage, EquipmentPlace, EquipmentStatus, EquipmentType, ErpExpense, ErpExpenseInput, ErpOptions, ErpStats, ErpSummary, ErpSupplier, ErpSupplierInput,
   ExpenseCategory, ExpenseFilterStatus,
-  CatalogueModule, CatalogueService, CatalogueServiceDetail, CatalogueServicePage, Category, Coupon, ModuleColour, Plan, PushCampaign, PushCampaignPage,
+  TablePosition, CatalogueModule, CatalogueService, CatalogueServiceDetail, CatalogueServicePage, Category, Coupon, ModuleColour, Plan, PushCampaign, PushCampaignPage,
 } from "./types";
 
 type Data<T> = { data: T };
@@ -417,6 +417,8 @@ export const restaurantsApi = {
     api<Paginated<RestaurantSummary>>("/restaurants", { query: { ...params } }),
   get: (id: number | string) => api<Data<RestaurantDetail>>(`/restaurants/${id}`).then(r => r.data),
   reservations: (params: ReservationListParams) => api<Paginated<Reservation>>("/restaurants/reservations", { query: { ...params } }),
+  saveLayout: (hallId: number, items: ({ table_id: number } & TablePosition)[]) =>
+    api<Data<{ layout_status: string }>>(`/restaurants/halls/${hallId}/layout`, { method: "PUT", body: { items } }),
 };
 
 // ── Parcel delivery, property rentals & roadside ────────────────────────

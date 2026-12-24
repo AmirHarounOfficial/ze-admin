@@ -10,7 +10,9 @@ import { EmptyRow, ErrorBlock, Pager } from "@/components/ui/DataStates";
 import { CountTabs } from "@/components/ui/Toolbar";
 import { ActionChip, DecisionCopy, useDecision } from "@/components/ui/DecisionDialog";
 import { PayoutLock } from "@/components/treasury/shared";
+import { ExportButton } from "@/components/ui/ExportButton";
 import { financeApi } from "@/api/endpoints";
+import { providerPayoutsCsv, marketerWithdrawalsCsv } from "@/api/exports";
 import { useAuth } from "@/api/useAuth";
 import { useDebounced } from "@/api/useDebounced";
 import { codeLabel, dateTime, money, num } from "@/api/format";
@@ -88,6 +90,7 @@ function ProviderPayouts() {
           { key: "cancelled", label: "Cancelled" }, { key: "all", label: "All" },
         ]} />
         <SearchBar placeholder={t("Search by provider, email, phone, request ID…")} value={search} onChange={v => { setSearch(v); setPage(1); }} />
+        <ExportButton sheet={providerPayoutsCsv} load={paging => financeApi.payouts({ ...params, ...paging })} />
       </div>
 
       {list.isError ? <ErrorBlock error={list.error} onRetry={() => list.refetch()} /> : (
@@ -182,6 +185,7 @@ function MarketerWithdrawals() {
           { key: "cancelled", label: "Cancelled" }, { key: "all", label: "All" },
         ]} />
         <SearchBar placeholder={t("Search by marketer code, InstaPay, request ID…")} value={search} onChange={v => { setSearch(v); setPage(1); }} />
+        <ExportButton sheet={marketerWithdrawalsCsv} load={paging => financeApi.marketerWithdrawals({ ...params, ...paging })} />
       </div>
 
       {list.isError ? <ErrorBlock error={list.error} onRetry={() => list.refetch()} /> : (
