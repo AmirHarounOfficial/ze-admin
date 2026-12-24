@@ -53,7 +53,8 @@ export function ActionDialog({
           <div className="flex justify-end gap-2">
             <button type="button" onClick={onClose} disabled={busy}
               className="px-3.5 py-2 rounded-lg border text-xs font-semibold" style={{ borderColor: C.border, color: C.textPrimary }}>
-              {t("Cancel")}
+              {/* "Cancel" beside a red "Cancel batch" would read as the same thing. */}
+              {t(danger ? "Back" : "Cancel")}
             </button>
             <button type="submit" disabled={busy}
               className="px-3.5 py-2 rounded-lg text-xs font-semibold text-white flex items-center gap-1.5"

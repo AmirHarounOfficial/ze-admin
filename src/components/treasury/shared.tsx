@@ -122,7 +122,7 @@ export function EarningsNote({ payout }: { payout: TreasuryPayout }) {
     <div className="flex items-start gap-1 text-[11px] max-w-xs" style={{ color }}>
       {Icon && <Icon size={12} className="shrink-0 mt-0.5" />}
       <span>
-        {t("Earned minus paid")}: <b dir="ltr">{money(e.available)}</b> ({money(e.earned)} − {money(e.paid)})
+        {t("Earned minus paid")}: <b dir="ltr" className="whitespace-nowrap">{money(e.available)}</b> ({money(e.earned)} − {money(e.paid)})
         {e.exceeds && !incomplete && <span className="block">{t("The request is higher than this. Check before paying.")}</span>}
         {together && !incomplete && <span className="block">{t("All pending requests of this provider together are higher than this")}: {money(e.pending_total)}</span>}
         {incomplete && (

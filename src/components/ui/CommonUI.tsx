@@ -143,7 +143,7 @@ export function Th({ children, right }: { children: React.ReactNode; right?: boo
   const content = typeof children === "string" ? t(children) : children;
   return (
     <th className={`text-start px-4 py-3 text-xs font-medium uppercase tracking-wide border-b ${right ? "text-end" : ""}`}
-      style={{ color: C.textSecondary, borderColor: C.border, background: "#F8FAFC" }}>
+      style={{ color: C.textSecondary, borderColor: C.border, background: C.bg }}>
       {content}
     </th>
   );
