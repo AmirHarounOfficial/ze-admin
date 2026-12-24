@@ -2,7 +2,7 @@
 // JSON errors, one silent token refresh on expiry, and sign-out on 401.
 import { session } from "./session";
 
-const BASE_URL = (import.meta.env.VITE_API_BASE_URL as string | undefined)?.replace(/\/$/, "")
+export const BASE_URL = (import.meta.env.VITE_API_BASE_URL as string | undefined)?.replace(/\/$/, "")
   ?? "http://127.0.0.1:8000/api/admin/v1";
 
 export class ApiError extends Error {
@@ -68,7 +68,7 @@ function send(path: string, { method = "GET", query, body, anonymous }: RequestO
     });
 }
 
-async function parse<T>(res: Response): Promise<T> {
+export async function parse<T>(res: Response): Promise<T> {
   const body = await res.json().catch(() => null);
   if (res.ok) return body as T;
 

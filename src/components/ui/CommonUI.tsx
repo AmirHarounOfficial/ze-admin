@@ -78,6 +78,9 @@ export function StatusBadge({ status }: { status: string }) {
     arrived:            { bg: C.purpleLight, text: C.purple,    label: "Arrived" },
     blocked:            { bg: "#F1F5F9",     text: C.textSecondary, label: "Blocked" },
     unknown:            { bg: "#F1F5F9",     text: C.textSecondary, label: "Status missing" },
+    // ZeTime staff
+    on_leave:           { bg: C.blueLight,   text: C.blueMid,   label: "On leave" },
+    left:               { bg: C.border,          text: C.textSecondary, label: "Left" },
     // Provider plan subscriptions (payment_status)
     paid:               { bg: C.greenLight,  text: C.greenText, label: "Paid" },
   };

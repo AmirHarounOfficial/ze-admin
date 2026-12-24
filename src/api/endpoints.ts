@@ -19,6 +19,8 @@ import type {
   PayoutType, TreasuryAccount, TreasuryAccountRef, TreasuryAccountType, TreasuryBatch, TreasuryBatchDetail, TreasuryBatchStatus,
   TreasuryCategory, TreasuryCheck, TreasuryEntry, TreasuryEntryPage, TreasuryManualCategory, TreasuryOverview, TreasuryPayout,
   AdminActivityPage, AffiliateProgram, MarketerDetail, MarketerStats, MarketerStatus, MarketerSubscriberRow, MarketerSummary, MarketerType,
+  HrBalance, HrDepartment, HrEmployeeDetail, HrEmployee, HrEmployeeInput, HrHoliday, HrLeave, HrSettings, HrSettingsInput, HrStats,
+  LeaveInput, LeavePreview, LeaveStatus, LeaveTypeCode,
 } from "./types";
 
 type Data<T> = { data: T };
@@ -493,4 +495,41 @@ export const operationsApi = {
   coverage: (period: ServiceModulePeriod, grid: CoverageGrid) =>
     api<Data<CoverageMap>>("/operations/coverage", { query: { period, grid } }).then(r => r.data),
   incidents: (params: IncidentListParams) => api<IncidentPage>("/operations/incidents", { query: { ...params } }),
+};
+
+// ── HR: ZeTime's own staff ──────────────────────────────────────────────
+export interface HrEmployeeListParams { search?: string; department_id?: number; status?: "current" | "active" | "on_leave" | "left"; page?: number; per_page?: number }
+export interface HrLeaveListParams { status?: LeaveStatus; type?: LeaveTypeCode; employee_id?: number; search?: string; page?: number; per_page?: number }
+
+const hrEmployee = (path: string, method: "POST" | "PUT", body?: unknown) => api<Data<HrEmployeeDetail>>(path, { method, body }).then(r => r.data);
+
+export const hrApi = {
+  stats: () => api<Data<HrStats>>("/hr/stats").then(r => r.data),
+  employees: (params: HrEmployeeListParams) => api<Paginated<HrEmployee>>("/hr/employees", { query: { ...params } }),
+  employee: (id: number | string) => api<Data<HrEmployeeDetail>>(`/hr/employees/${id}`).then(r => r.data),
+  balance: (id: number | string, year: number) => api<Data<HrBalance>>(`/hr/employees/${id}/balance`, { query: { year } }).then(r => r.data),
+  createEmployee: (body: HrEmployeeInput) => hrEmployee("/hr/employees", "POST", body),
+  updateEmployee: (id: number, body: HrEmployeeInput) => hrEmployee(`/hr/employees/${id}`, "PUT", body),
+  markLeft: (id: number, body: { left_on: string; reason: string }) => hrEmployee(`/hr/employees/${id}/leave-company`, "POST", body),
+  linkAdmin: (id: number, admin_id: number | null) => hrEmployee(`/hr/employees/${id}/admin-link`, "PUT", { admin_id }),
+  /** The raw token is returned once and kept nowhere. */
+  issueSignInLink: (id: number) => api<Data<{ token: string; expires_at: string }>>(`/hr/employees/${id}/sign-in-link`, { method: "POST" }).then(r => r.data),
+  adjust: (id: number, body: { type: LeaveTypeCode; year: number; days: number; reason: string }) =>
+    api<Data<{ adjusted: boolean }>>(`/hr/employees/${id}/adjustments`, { method: "POST", body }),
+  admins: () => api<Data<{ id: number; name: string; email: string; employee_id: number | null }[]>>("/hr/admins").then(r => r.data),
+  departments: () => api<Data<HrDepartment[]>>("/hr/departments").then(r => r.data),
+  saveDepartment: (id: number | null, body: { name_en: string; name_ar: string; manager_id: number | null }) =>
+    api<Data<HrDepartment>>(id ? `/hr/departments/${id}` : "/hr/departments", { method: id ? "PUT" : "POST", body }).then(r => r.data),
+  leaves: (params: HrLeaveListParams) => api<Paginated<HrLeave>>("/hr/leaves", { query: { ...params } }),
+  previewLeave: (employee_id: number, l: LeaveInput) =>
+    api<Data<LeavePreview>>("/hr/leaves/preview", { query: { employee_id, type: l.type, start_date: l.start_date, end_date: l.end_date } }).then(r => r.data),
+  recordLeave: (body: LeaveInput & { employee_id: number; override_reason?: string }) => api<Data<HrLeave>>("/hr/leaves", { method: "POST", body }),
+  approveLeave: (id: number) => api<Data<HrLeave>>(`/hr/leaves/${id}/approve`, { method: "POST" }),
+  rejectLeave: (id: number, reason: string) => api<Data<HrLeave>>(`/hr/leaves/${id}/reject`, { method: "POST", body: { reason } }),
+  cancelLeave: (id: number, reason: string) => api<Data<HrLeave>>(`/hr/leaves/${id}/cancel`, { method: "POST", body: { reason } }),
+  settings: () => api<Data<HrSettings>>("/hr/settings").then(r => r.data),
+  updateSettings: (body: HrSettingsInput) => api<Data<HrSettings>>("/hr/settings", { method: "PUT", body }).then(r => r.data),
+  confirmSettings: () => api<Data<HrSettings>>("/hr/settings/confirm", { method: "POST" }).then(r => r.data),
+  addHoliday: (body: { date: string; name_en: string; name_ar: string }) => api<Data<HrHoliday>>("/hr/holidays", { method: "POST", body }),
+  deleteHoliday: (id: number) => api<Data<{ deleted: boolean }>>(`/hr/holidays/${id}`, { method: "DELETE" }),
 };

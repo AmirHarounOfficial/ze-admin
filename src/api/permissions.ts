@@ -18,6 +18,9 @@ export const PERMISSION_LABELS: Record<Permission, string> = {
   "dashboard.treasury.view": "View treasury: accounts, ledger, payout batches, reconciliation",
   "dashboard.treasury.manage": "Manage treasury accounts, entries, payout batches and holds",
   "dashboard.treasury.approve": "Approve payout batches created by another admin",
+  "dashboard.hr.view": "View staff, departments and leave",
+  "dashboard.hr.manage": "Manage staff, departments, leave settings and staff sign-in links",
+  "dashboard.hr.leave.approve": "Decide and record staff leave",
   "dashboard.support.view": "View support tickets",
   "dashboard.support.reply": "Reply to, assign and close support tickets",
   "dashboard.support.chats.view": "Read customer chats with providers and drivers",
@@ -36,6 +39,7 @@ export const ALL_PERMISSIONS = Object.keys(PERMISSION_LABELS) as Permission[];
 /** Area of a permission ("dashboard.finance.refunds.manage" → "Finance"). */
 export function permissionArea(p: string): string {
   const area = p.split(".")[1] ?? p;
+  if (area === "hr") return t("Human Resources");
   return t(area.charAt(0).toUpperCase() + area.slice(1));
 }
 
@@ -71,6 +75,22 @@ const ACTION_LABELS: Record<string, string> = {
   "treasury.batch_cancelled": "Cancelled a payout batch",
   "treasury.payout_held": "Put a payout on hold",
   "treasury.payout_released": "Released a payout from hold",
+  "hr.employee_created": "Added an employee",
+  "hr.employee_updated": "Edited an employee",
+  "hr.employee_left": "Marked an employee as left",
+  "hr.admin_link_changed": "Changed the admin login linked to an employee",
+  "hr.sign_in_link_issued": "Issued a staff sign-in link",
+  "hr.department_created": "Added a department",
+  "hr.department_updated": "Edited a department",
+  "hr.leave_recorded": "Recorded leave for an employee",
+  "hr.leave_approved": "Approved a leave request",
+  "hr.leave_rejected": "Rejected a leave request",
+  "hr.leave_cancelled": "Cancelled approved leave",
+  "hr.leave_adjusted": "Adjusted a leave balance",
+  "hr.settings_updated": "Changed leave settings",
+  "hr.settings_confirmed": "Confirmed the leave settings",
+  "hr.holiday_added": "Added a public holiday",
+  "hr.holiday_removed": "Removed a public holiday",
   "support.reply": "Replied to a support ticket",
   "support.assign": "Assigned a support ticket",
   "support.close": "Closed a support ticket",

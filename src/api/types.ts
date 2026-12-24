@@ -25,6 +25,9 @@ export type Permission =
   | "dashboard.treasury.view"
   | "dashboard.treasury.manage"
   | "dashboard.treasury.approve"
+  | "dashboard.hr.view"
+  | "dashboard.hr.manage"
+  | "dashboard.hr.leave.approve"
   | "dashboard.support.view"
   | "dashboard.support.reply"
   | "dashboard.support.chats.view"
@@ -1667,4 +1670,82 @@ export interface FeedbackInsights {
     id: number; name: string | null; sources: ReviewSource[]; average: number | null; count: number; low: number;
     low_share: number | null; last_low_at: string | null;
   }[];
+}
+
+// ── HR: ZeTime's own staff (backend docs/HRM.md) ────────────────────────
+export type LeaveTypeCode = "annual" | "casual" | "sick" | "maternity" | "paternity" | "unpaid";
+export type LeaveStatus = "pending" | "approved" | "rejected" | "cancelled";
+export type EmployeeStatus = "active" | "on_leave" | "left";
+export type ContractType = "permanent" | "fixed_term" | "part_time";
+
+export interface HrPerson { id: number; employee_number: string; name_en: string; name_ar: string; has_left: boolean }
+
+export interface HrEmployee {
+  id: number; employee_number: string; name_en: string; name_ar: string; job_title: string;
+  phone: string | null; email: string | null;
+  department: { id: number; name_en: string; name_ar: string } | null;
+  manager: HrPerson | null;
+  start_date: string; contract_type: ContractType; contract_end_date: string | null;
+  annual_days_override: number | null;
+  status: EmployeeStatus; left_on: string | null; left_reason: string | null;
+  sign_in: { state: "none" | "link_sent" | "link_expired" | "ready"; link_expires_at: string | null; last_login_at: string | null };
+  /** The same person's dashboard login, if HR linked one. */
+  admin: { id: number; name: string; email: string; active: boolean } | null;
+  is_self: boolean;
+}
+
+export interface HrEmployeeDetail extends HrEmployee { reports: HrPerson[] }
+
+export interface HrEmployeeInput {
+  employee_number: string; name_en: string; name_ar: string; job_title: string; department_id: number | null; manager_id: number | null;
+  phone: string | null; email: string | null; start_date: string; contract_type: ContractType; contract_end_date: string | null;
+  annual_days_override: number | null;
+}
+
+export interface HrDepartment { id: number; name_en: string; name_ar: string; manager: HrPerson | null; headcount: number }
+
+export interface HrStats { employees: number; on_leave_today: number; left: number; departments: number; pending: number; pending_to_decide: number }
+
+/** null = no limit. Casual days are inside annual, so annual lists them apart. */
+export interface LeaveBalanceRow {
+  type: LeaveTypeCode; entitlement: number | null; adjustments: number; used: number; pending: number;
+  casual_used: number; casual_pending: number; remaining: number | null; available: number | null;
+}
+
+export interface LeaveBalance { year: number; types: LeaveBalanceRow[]; next_change: { date: string; days: number } | null }
+
+export interface HrBalance extends LeaveBalance {
+  adjustments: { id: number; type: LeaveTypeCode; days: number; reason: string; admin: string | null; created_at: string }[];
+}
+
+export interface HrLeave {
+  id: number; employee: HrPerson; type: LeaveTypeCode; start_date: string; end_date: string; days: number; status: LeaveStatus;
+  note: string | null; override_reason: string | null; recorded_by: string | null;
+  decided_by: string | null; decided_at: string | null; reject_reason: string | null;
+  cancelled_by: string | null; cancelled_at: string | null; cancel_reason: string | null; created_at: string;
+  /** The signed-in admin's own leave: another admin has to decide it. */
+  is_own: boolean;
+}
+
+export interface LeavePreview {
+  days: number; over_balance: boolean; overlaps: boolean;
+  years: { year: number; days: number; remaining: number | null; available: number | null }[];
+}
+
+export interface LeaveInput { type: LeaveTypeCode; start_date: string; end_date: string; note?: string }
+
+export interface HrHoliday { id: number; date: string; name_en: string; name_ar: string }
+
+export interface HrSettings {
+  annual_first_year: number; annual_after_one_year: number; annual_after_ten_years: number;
+  /** 0 = Sunday ... 6 = Saturday */
+  weekly_days_off: number[];
+  leave_types: { code: LeaveTypeCode; days_per_year: number | null }[];
+  confirmed_at: string | null; confirmed_by: string | null;
+  holidays: HrHoliday[];
+}
+
+export interface HrSettingsInput {
+  annual_first_year: number; annual_after_one_year: number; annual_after_ten_years: number; weekly_days_off: number[];
+  leave_types: Partial<Record<LeaveTypeCode, number | null>>;
 }

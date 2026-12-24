@@ -3,8 +3,7 @@ import {
   LayoutDashboard, Map, Navigation, Users, Building2, ShieldCheck, UserCog, HardHat, Bike,
   Home, Wrench, Car, UtensilsCrossed, Pizza, Package, Truck, CreditCard, Wallet, Calculator,
   Megaphone, FileBarChart2, Ticket, MessageSquare, Star, FileText, Globe, User, Calendar,
-  Banknote, Layers, Database, Settings, KeyRound, Plug, ScrollText, Users2, ShieldAlert,
-  Award, Clock
+  Layers, Database, Settings, KeyRound, Plug, ScrollText, Users2, ShieldAlert,
 } from "lucide-react";
 import { Page, NavItem } from "@/types";
 
@@ -32,9 +31,7 @@ export const PAGE_TITLES: Record<Page, string> = {
   permissions: "Access Control (Spatie)", integrations: "System Integrations",
   audit: "Audit Logs Ledger", "system-security": "Security Command Center & Threat Audit",
   "hrm-employees": "Employees", "hrm-departments": "Departments",
-  "hrm-leaves": "Leave Requests", "hrm-payroll": "Payroll",
-  "hrm-performance": "Performance Evaluation & OKR Scoreboard",
-  "hrm-attendance": "Attendance & Shift Roster Control",
+  "hrm-leaves": "Leave Requests", "hrm-settings": "Leave settings",
   "erp-dashboard": "ERP Dashboard",
   "erp-budget": "Budget & Finance", "erp-vendors": "Vendors", "erp-assets": "Assets",
   "erp-procurement": "Procurement & Vendor Ledger",
@@ -86,9 +83,7 @@ export const PAGE_URLS: Record<Page, string> = {
   "hrm-employees":      "/hrm/employees",
   "hrm-departments":    "/hrm/departments",
   "hrm-leaves":         "/hrm/leaves",
-  "hrm-payroll":        "/hrm/payroll",
-  "hrm-performance":    "/hrm/performance",
-  "hrm-attendance":     "/hrm/attendance",
+  "hrm-settings":       "/hrm/settings",
   "erp-dashboard":      "/erp/dashboard",
   "erp-budget":         "/erp/budget",
   "erp-vendors":        "/erp/vendors",
@@ -132,8 +127,6 @@ export function getPageFromPathname(pathname: string): Page {
   if (pathname.startsWith("/support/feedback")) return "support-feedback";
   if (pathname.startsWith("/system/security")) return "system-security";
   if (pathname.startsWith("/hrm/employees/")) return "hrm-employees";
-  if (pathname.startsWith("/hrm/performance")) return "hrm-performance";
-  if (pathname.startsWith("/hrm/attendance")) return "hrm-attendance";
   if (pathname.startsWith("/erp/procurement")) return "erp-procurement";
   if (pathname.startsWith("/erp/lifecycle")) return "erp-lifecycle";
   return URL_TO_PAGE[pathname] ?? "overview";
@@ -217,9 +210,7 @@ export const NAV_GROUPS: { group: string; items: NavItem[] }[] = [
           { label: "Employees",        icon: <User size={14} />,         page: "hrm-employees"   },
           { label: "Departments",      icon: <Building2 size={14} />,    page: "hrm-departments" },
           { label: "Leave Requests",   icon: <Calendar size={14} />,     page: "hrm-leaves" },
-          { label: "Payroll",          icon: <Banknote size={14} />,     page: "hrm-payroll"     },
-          { label: "Performance & OKRs", icon: <Award size={14} />,      page: "hrm-performance" },
-          { label: "Attendance & Shifts", icon: <Clock size={14} />,     page: "hrm-attendance" },
+          { label: "Leave settings",   icon: <Settings size={14} />,     page: "hrm-settings" },
         ],
       },
     ],

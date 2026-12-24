@@ -10,8 +10,7 @@ export type Page =
   | "financial-treasury" | "financial-affiliates"
   | "support" | "chat" | "support-command" | "support-feedback"
   | "reviews" | "banners" | "translations" | "settings" | "permissions" | "audit" | "integrations" | "system-security"
-  | "hrm-employees" | "hrm-departments" | "hrm-leaves" | "hrm-payroll"
-  | "hrm-performance" | "hrm-attendance"
+  | "hrm-employees" | "hrm-departments" | "hrm-leaves" | "hrm-settings"
   | "erp-dashboard" | "erp-budget" | "erp-vendors" | "erp-assets" | "erp-procurement" | "erp-lifecycle"
   | "my-profile" | "account-security";
 
