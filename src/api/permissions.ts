@@ -11,6 +11,7 @@ export const PERMISSION_LABELS: Record<Permission, string> = {
   "dashboard.providers.verify": "Approve or reject providers and documents",
   "dashboard.providers.manage": "Suspend or reactivate providers",
   "dashboard.bookings.view": "View bookings across all verticals",
+  "dashboard.bookings.status.manage": "Change booking statuses",
   "dashboard.finance.view": "View finance: payments, refunds, payouts, reports",
   "dashboard.finance.refunds.manage": "Approve or reject refunds",
   "dashboard.finance.payouts.manage": "Process provider and marketer payouts",
@@ -21,6 +22,9 @@ export const PERMISSION_LABELS: Record<Permission, string> = {
   "dashboard.hr.view": "View staff, departments and leave",
   "dashboard.hr.manage": "Manage staff, departments, leave settings and staff sign-in links",
   "dashboard.hr.leave.approve": "Decide and record staff leave",
+  "dashboard.erp.view": "View company expenses, invoices, suppliers and equipment",
+  "dashboard.erp.manage": "Manage company expenses, suppliers and equipment (paying also needs treasury management)",
+  "dashboard.erp.approve": "Approve expenses entered by another admin and set the approval limit",
   "dashboard.support.view": "View support tickets",
   "dashboard.support.reply": "Reply to, assign and close support tickets",
   "dashboard.support.chats.view": "Read customer chats with providers and drivers",
@@ -40,6 +44,7 @@ export const ALL_PERMISSIONS = Object.keys(PERMISSION_LABELS) as Permission[];
 export function permissionArea(p: string): string {
   const area = p.split(".")[1] ?? p;
   if (area === "hr") return t("Human Resources");
+  if (area === "erp") return t("Expenses and equipment");
   return t(area.charAt(0).toUpperCase() + area.slice(1));
 }
 
@@ -91,6 +96,22 @@ const ACTION_LABELS: Record<string, string> = {
   "hr.settings_confirmed": "Confirmed the leave settings",
   "hr.holiday_added": "Added a public holiday",
   "hr.holiday_removed": "Removed a public holiday",
+  "erp.expense_created": "Entered an expense",
+  "erp.expense_updated": "Edited an expense",
+  "erp.expense_approved": "Approved an expense",
+  "erp.expense_paid": "Recorded an expense payment",
+  "erp.expense_payment_undone": "Undid an expense payment",
+  "erp.expense_cancelled": "Cancelled an expense",
+  "erp.expense_file_added": "Added a file to an expense",
+  "erp.expense_file_removed": "Removed a file from an expense",
+  "erp.approval_limit_changed": "Changed the expense approval limit",
+  "erp.supplier_created": "Added a supplier",
+  "erp.supplier_updated": "Edited a supplier",
+  "erp.supplier_archived": "Archived a supplier",
+  "erp.supplier_restored": "Restored a supplier",
+  "erp.equipment_created": "Added equipment",
+  "erp.equipment_updated": "Edited equipment",
+  "erp.equipment_moved": "Handed over equipment",
   "support.reply": "Replied to a support ticket",
   "support.assign": "Assigned a support ticket",
   "support.close": "Closed a support ticket",

@@ -95,15 +95,15 @@ export function hrError(err: unknown): string {
 }
 
 /** Runs a write, refreshes everything that shows its effect, then reports and closes. */
-export function useHrAction<T>(run: () => Promise<T>, onDone: (result: T) => void, queryKey = "hr") {
+export function useHrAction<T>(run: () => Promise<T>, onDone: (result: T) => void, queryKey: string | string[] = "hr", describe = hrError) {
   const queryClient = useQueryClient();
   const [error, setError] = useState<string | null>(null);
-  const refresh = () => queryClient.invalidateQueries({ queryKey: [queryKey] });
+  const refresh = () => [queryKey].flat().forEach(key => queryClient.invalidateQueries({ queryKey: [key] }));
   const m = useMutation({
     mutationFn: run,
     onSuccess: result => { refresh(); onDone(result); },
     onError: e => {
-      setError(hrError(e));
+      setError(describe(e));
       // A refusal usually means someone else changed this first.
       if (e instanceof ApiError && e.code !== "validation_error" && e.status >= 400 && e.status < 500) refresh();
     },

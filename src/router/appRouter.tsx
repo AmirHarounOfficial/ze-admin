@@ -110,12 +110,10 @@ import { StaffHomePage } from "@/pages/staff/StaffHomePage";
 import { StaffSetupPage } from "@/pages/staff/StaffSetupPage";
 
 // ERP
-import { ERPDashboardPage } from "@/pages/erp/ERPDashboardPage";
-import { ERPBudgetPage } from "@/pages/erp/ERPBudgetPage";
-import { ERPVendorsPage } from "@/pages/erp/ERPVendorsPage";
-import { ERPAssetsPage } from "@/pages/erp/ERPAssetsPage";
-import { ERPProcurementPage } from "@/pages/erp/ERPProcurementPage";
-import { ERPLifecyclePage } from "@/pages/erp/ERPLifecyclePage";
+import { ERPExpensesPage } from "@/pages/erp/ERPExpensesPage";
+import { ERPExpenseDetailPage } from "@/pages/erp/ERPExpenseDetailPage";
+import { ERPSuppliersPage } from "@/pages/erp/ERPSuppliersPage";
+import { ERPEquipmentPage } from "@/pages/erp/ERPEquipmentPage";
 
 // Account
 import { MyProfilePage } from "@/pages/account/MyProfilePage";
@@ -250,12 +248,10 @@ export const router = createBrowserRouter([
       { path: "hrm/settings", element: <HRMSettingsPage /> },
 
       // ERP (Enterprise Resource Planning)
-      { path: "erp/dashboard", element: <ERPDashboardPage /> },
-      { path: "erp/budget", element: <ERPBudgetPage /> },
-      { path: "erp/vendors", element: <ERPVendorsPage /> },
-      { path: "erp/assets", element: <ERPAssetsPage /> },
-      { path: "erp/procurement", element: <ERPProcurementPage /> },
-      { path: "erp/lifecycle", element: <ERPLifecyclePage /> },
+      { path: "erp/expenses", element: <ERPExpensesPage /> },
+      { path: "erp/expenses/:id", element: <ERPExpenseDetailPage /> },
+      { path: "erp/suppliers", element: <ERPSuppliersPage /> },
+      { path: "erp/equipment", element: <ERPEquipmentPage /> },
 
       // Account
       { path: "account/profile", element: <MyProfilePage /> },

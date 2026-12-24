@@ -46,7 +46,7 @@ export function ActionDialog({
         <form className="px-5 pb-5 pt-4 space-y-4" onSubmit={e => { e.preventDefault(); if (!busy) onConfirm(); }}>
           {children}
           {error && (
-            <div className="flex items-center gap-2 text-xs px-3 py-2 rounded-lg" style={{ background: C.redLight, color: C.red }}>
+            <div role="alert" className="flex items-center gap-2 text-xs px-3 py-2 rounded-lg" style={{ background: C.redLight, color: C.red }}>
               <AlertCircle size={13} className="shrink-0" /> {error}
             </div>
           )}

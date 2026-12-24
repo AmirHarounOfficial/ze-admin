@@ -91,13 +91,6 @@ export const activityFeed = [
   { id: "ACT-05", text: "New handyman Hassan Emad assigned to Zamalek zone", time: "2h ago" },
 ];
 
-export const hrmDepartments = [
-  { id: "DEP-01", name: "Engineering", head: "Youssef Mansour", headcount: 14, budget: "EGP 720K" },
-  { id: "DEP-02", name: "Operations",  head: "Tarek Salah",     headcount: 22, budget: "EGP 480K" },
-  { id: "DEP-03", name: "Marketing",   head: "Dina Hassan",     headcount: 8,  budget: "EGP 350K" },
-  { id: "DEP-04", name: "Finance",     head: "Nada Ramadan",    headcount: 5,  budget: "EGP 295K" },
-];
-
 export const handymen = [
   { id: "H-201", name: "Hassan Emad",    phone: "+20 100 111 2233", specialty: ["Plumbing", "Electrical"], zone: "Zamalek",    status: "available", rating: 4.9, cert: "Master Plumber", bookings: 8 },
   { id: "H-202", name: "Karim Zidan",    phone: "+20 111 333 4455", specialty: ["AC", "Appliances"],       zone: "Heliopolis", status: "busy",      rating: 4.7, cert: "HVAC Tech",       bookings: 12 },

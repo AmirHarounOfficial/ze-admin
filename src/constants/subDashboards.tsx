@@ -1,9 +1,9 @@
 import React from "react";
 import {
-  LayoutDashboard, Map, Navigation, Users, Building2, ShieldCheck, UserCog, HardHat, Bike,
+  Receipt, Laptop, LayoutDashboard, Map, Navigation, Users, Building2, ShieldCheck, UserCog, HardHat, Bike,
   Home, Wrench, Car, UtensilsCrossed, Pizza, Package, Truck, CreditCard, Wallet, Calculator,
   Megaphone, FileBarChart2, Ticket, MessageSquare, Star, FileText, User, Calendar,
-  Layers, Database, Settings, KeyRound, Plug, ScrollText, Users2,
+  Layers, Settings, KeyRound, Plug, ScrollText, Users2,
   CalendarCheck2, Briefcase, LifeBuoy, Shield, ShieldAlert, BarChart3, Gauge, Award
 } from "lucide-react";
 import { Page, NavItem } from "@/types";
@@ -210,28 +210,20 @@ export const SUB_DASHBOARDS: SubDashboardConfig[] = [
   {
     id: "erp",
     title: "Enterprise ERP",
-    subtitle: "Resources, Assets & Procurement",
-    description: "Internal ERP dashboard, fiscal budgets, vendor relations, and company asset inventory.",
+    subtitle: "Expenses, suppliers and equipment",
+    description: "Company bills and payments, suppliers, and equipment with who has it.",
     icon: <Layers size={18} />,
     color: "#0284C7",
     bgColor: "rgba(2, 132, 199, 0.12)",
-    defaultPage: "erp-dashboard",
-    defaultUrl: "/erp/dashboard",
+    defaultPage: "erp-expenses",
+    defaultUrl: "/erp/expenses",
     groups: [
       {
-        group: "Enterprise Planning",
+        group: "Company costs",
         items: [
-          { label: "ERP Dashboard",    icon: <LayoutDashboard size={15} />, page: "erp-dashboard" },
-          { label: "Budget & Finance", icon: <Calculator size={14} />,      page: "erp-budget" },
-        ],
-      },
-      {
-        group: "Supply & Inventory",
-        items: [
-          { label: "Vendors",           icon: <Building2 size={15} />, page: "erp-vendors" },
-          { label: "Assets",            icon: <Database size={15} />,  page: "erp-assets" },
-          { label: "Procurement & POs", icon: <FileText size={15} />,  page: "erp-procurement" },
-          { label: "Asset Lifecycle",   icon: <Database size={15} />,  page: "erp-lifecycle" },
+          { label: "Expenses", icon: <Receipt size={15} />, page: "erp-expenses" },
+          { label: "Suppliers", icon: <Building2 size={15} />, page: "erp-suppliers" },
+          { label: "Equipment", icon: <Laptop size={15} />, page: "erp-equipment" },
         ],
       },
     ],
@@ -344,12 +336,9 @@ const PAGE_TO_SUB_DASHBOARD: Record<Page, SubDashboardId> = {
   "hrm-leaves": "employees",
   "hrm-settings": "employees",
 
-  "erp-dashboard": "erp",
-  "erp-budget": "erp",
-  "erp-vendors": "erp",
-  "erp-assets": "erp",
-  "erp-procurement": "erp",
-  "erp-lifecycle": "erp",
+  "erp-expenses": "erp",
+  "erp-suppliers": "erp",
+  "erp-equipment": "erp",
 
   support: "support",
   chat: "support",

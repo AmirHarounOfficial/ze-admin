@@ -24,6 +24,7 @@ export const CATEGORY_LABELS: Record<TreasuryCategory, string> = {
   refund: "Refund",
   bank_fee: "Bank fee",
   tax: "Tax",
+  expense: "Company expense",
   transfer: "Transfer between accounts",
   other: "Other",
 };

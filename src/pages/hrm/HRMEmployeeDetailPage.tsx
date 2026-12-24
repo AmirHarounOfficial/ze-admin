@@ -75,6 +75,7 @@ export function HRMEmployeeDetailPage() {
           <InfoRow label="Contract type" value={CONTRACT_LABELS[e.contract_type]} />
           {e.contract_end_date && <InfoRow label="Contract end date" value={day(e.contract_end_date)} />}
           {e.annual_days_override !== null && <InfoRow label="Fixed annual days" value={num(e.annual_days_override)} />}
+          {e.equipment.length > 0 && <InfoRow label={left ? "Equipment to return" : "Company equipment"} value={<bdi>{e.equipment.map(x => `${x.name} (${x.tag})`).join(t(", "))}</bdi>} />}
           {left && <InfoRow label="Last day" value={day(e.left_on)} />}
           {left && <InfoRow label="Reason for leaving" value={<bdi>{e.left_reason}</bdi>} />}
         </InfoCard>

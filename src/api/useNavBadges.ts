@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import { financeApi, hrApi, providersApi, supportApi } from "./endpoints";
+import { financeApi, erpApi, hrApi, providersApi, supportApi } from "./endpoints";
 import { useAuth } from "./useAuth";
 import type { Page, NavItem } from "@/types";
 
@@ -42,6 +42,13 @@ export function useNavBadges(): Partial<Record<Page, number>> {
     refetchInterval: REFRESH_MS,
   });
 
+  const erp = useQuery({
+    queryKey: ["erp", "stats"],
+    queryFn: erpApi.stats,
+    enabled: can("dashboard.erp.view") && (can("dashboard.erp.manage") || can("dashboard.erp.approve")),
+    refetchInterval: REFRESH_MS,
+  });
+
   const counts: Partial<Record<Page, number>> = {};
   const set = (page: Page, n: number | undefined) => { if (n && n > 0) counts[page] = n; };
 
@@ -51,6 +58,11 @@ export function useNavBadges(): Partial<Record<Page, number>> {
 
   // Only for admins who can decide. The page's own query fills this cache too, so check again here.
   if (leave.data && can("dashboard.hr.leave.approve")) set("hrm-leaves", leave.data.pending_to_decide);
+
+  if (erp.data) {
+    set("erp-expenses", (can("dashboard.erp.approve") ? erp.data.to_approve : 0) + (can("dashboard.erp.manage") ? erp.data.overdue : 0));
+    if (can("dashboard.erp.manage")) set("erp-suppliers", erp.data.renewals);
+  }
 
   return counts;
 }

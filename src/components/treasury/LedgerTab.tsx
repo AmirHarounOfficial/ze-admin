@@ -9,6 +9,7 @@ import { IconBtn, SearchBar, SkeletonRow, TableWrapper, Td, Th } from "@/compone
 import { EmptyRow, ErrorBlock, Pager } from "@/components/ui/DataStates";
 import { FilterSelect } from "@/components/ui/Toolbar";
 import { ActionChip } from "@/components/ui/DecisionDialog";
+import { saveCsv } from "@/api/csv";
 import { TreasuryEntryFilters, treasuryApi } from "@/api/endpoints";
 import { useAuth } from "@/api/useAuth";
 import { useDebounced } from "@/api/useDebounced";
@@ -75,6 +76,7 @@ export function LedgerTab({ accounts, onDone }: { accounts: TreasuryAccount[]; o
                       {e.transfer_account && <span style={{ color: C.textMuted }}> · {t(e.direction === "out" ? "To" : "From")} <span dir="auto">{accountLabel(e.transfer_account)}</span></span>}</div>
                     {e.reversal_of && <Tag tone={C.purple}>{t("Reversal of")} #{e.reversal_of}</Tag>}
                     {e.reversed_by && <Tag tone={C.textMuted}>{t("Reversed by")} #{e.reversed_by}</Tag>}
+                    {e.expense && <button className="block text-[11px] hover:underline" style={{ color: C.blueMid }} onClick={() => navigate(`/erp/expenses/${e.expense!.id}`)}><bdi>{e.expense.reference}</bdi></button>}
                     {e.payout && <Tag tone={C.textMuted}>{t(e.payout.type === "provider" ? "Provider payout" : "Marketer withdrawal")} #{e.payout.id}</Tag>}
                   </Td>
                   <Td>
@@ -111,25 +113,11 @@ function Tag({ tone, children }: { tone: string; children: React.ReactNode }) {
   return <span className="block text-[11px]" style={{ color: tone }}>{children}</span>;
 }
 
-/** Quotes a cell and stops spreadsheet programs from running text that starts like a formula. */
-function csvCell(value: string | number | null | undefined): string {
-  const s = String(value ?? "");
-  const safe = typeof value === "string" && /^[=+\-@\t\r]/.test(s) ? `'${s}` : s;
-  return `"${safe.replace(/"/g, '""')}"`;
-}
-
 function downloadCsv(rows: TreasuryEntry[]) {
   const header = ["ID", "Date", "Account", "Direction", "Category", "Amount (EGP)", "Reference", "Note", "Batch", "Reversal of", "Recorded by"].map(h => t(h));
   const lines = rows.map(e => [
     e.id, e.entry_date, accountLabel(e.account), t(e.direction === "in" ? "Money in" : "Money out"), t(CATEGORY_LABELS[e.category]),
     Number((e.direction === "in" ? e.amount : -e.amount).toFixed(2)), e.reference, e.note, e.batch?.reference, e.reversal_of, e.admin?.name,
   ]);
-  // The byte order mark makes Excel read Arabic correctly.
-  const csv = "\uFEFF" + [header, ...lines].map(r => r.map(csvCell).join(",")).join("\r\n");
-  const url = URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8" }));
-  const a = document.createElement("a");
-  a.href = url;
-  a.download = `zetime-treasury-ledger-${new Date().toISOString().slice(0, 10)}.csv`;
-  a.click();
-  URL.revokeObjectURL(url);
+  saveCsv("zetime-treasury-ledger", header, lines);
 }
