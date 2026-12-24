@@ -57,14 +57,14 @@ export function TwoFactorPage({
       const now = Math.floor(Date.now() / 1000);
       const remaining = 30 - (now % 30);
       setTotp(remaining);
-      if (remaining === 30) {
+      if (remaining === 30 && !showRecovery) {
         setDigits(["", "", "", "", "", ""]);
         setError("");
         inputRefs.current[0]?.focus();
       }
     }, 1000);
     return () => clearInterval(t);
-  }, []);
+  }, [showRecovery]);
 
   function handleDigit(i: number, val: string) {
     const v = val.replace(/\D/g, "").slice(-1);
@@ -248,7 +248,7 @@ export function TwoFactorPage({
                     <p className="text-xs mt-0.5" style={{ color: C.textSecondary }}>Google Authenticator · TOTP</p>
                   </div>
                 </div>
-                <p className="text-sm" style={{ color: C.textSecondary }}>{t("Open")}<span className="font-semibold" style={{ color: C.textPrimary }}>{t("Google Authenticator")}</span>{t("and enter the 6-digit code for")}<span className="font-semibold" style={{ color: C.textPrimary }}>{t("ZeTime Admin")}</span>.
+                <p className="text-sm" style={{ color: C.textSecondary }}>{lang === "ar" ? "افتح تطبيق " : "Open "}<span className="font-semibold" style={{ color: C.textPrimary }}>{t("Google Authenticator")}</span>{t("and enter the 6-digit code for")}<span className="font-semibold" style={{ color: C.textPrimary }}>{t("ZeTime Admin")}</span>.
                 </p>
               </div>
 
