@@ -107,7 +107,7 @@ export function TwoFactorPage({
     setError("");
     authApi.verifyTwoFactor(pending.token, proof)
       .then(result => {
-        if (result.requires_two_factor) throw new Error("Unexpected two-factor response.");
+        if (result.requires_two_factor) throw new Error(t("Unexpected two-factor response."));
         session.clearChallenge();
         session.setToken(result.access_token);
         session.setAdmin(result.admin);

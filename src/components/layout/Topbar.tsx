@@ -64,7 +64,7 @@ export function Topbar({ onToggle, onToggleDark, onToggleLang, dark, lang }: {
         <button onClick={onToggleDark}
           className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border text-xs font-medium transition-colors"
           style={{ borderColor: C.border, background: dark ? "#30363d" : C.card, color: dark ? "#e6edf3" : C.textSecondary }}
-          title={dark ? "Switch to light mode" : "Switch to dark mode"}>
+          title={t(dark ? "Switch to light mode" : "Switch to dark mode")}>
           {dark
             ? <Sun size={14} color="#f59e0b" />
             : <Moon size={14} color={C.textSecondary} />}
