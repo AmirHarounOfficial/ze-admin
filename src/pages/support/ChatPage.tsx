@@ -1,93 +1,127 @@
 import React, { useState } from "react";
-import { Send, Phone } from "lucide-react";
+import { useNavigate } from "react-router";
+import { keepPreviousData, useQuery } from "@tanstack/react-query";
+import { Eye, Lock } from "lucide-react";
 import { C } from "@/theme";
 import { t } from "@/i18n";
-import { Avatar, OutlineBtn } from "@/components/ui/CommonUI";
+import { Avatar, SearchBar } from "@/components/ui/CommonUI";
+import { ErrorBlock, LoadingBlock, Pager } from "@/components/ui/DataStates";
+import { CountTabs } from "@/components/ui/Toolbar";
+import { MessageThread } from "@/components/support/MessageThread";
+import { supportApi } from "@/api/endpoints";
+import { useDebounced } from "@/api/useDebounced";
+import { ago, dateTime, num } from "@/api/format";
+import type { CustomerChat } from "@/api/types";
 
-const conversations = [
-  { id: "CH-201", user: "Sara Mohamed",  provider: "CleanPro EG",   last: "The cleaner arrived late again…", time: "2m", unread: 2  },
-  { id: "CH-200", user: "Ahmed Khaled",  provider: "AutoSpark",      last: "Can you reschedule my appointment?", time: "15m", unread: 0 },
-  { id: "CH-199", user: "Nour Ali",      provider: "Burger Hub",     last: "Order is missing two items",  time: "1h", unread: 4  },
-  { id: "CH-198", user: "Omar Saad",     provider: "PropEgypt",      last: "Confirmed for Saturday night.",time: "3h", unread: 0  },
-  { id: "CH-197", user: "Layla Hassan",  provider: "QuickTow",       last: "Towing truck is 10 mins away.", time: "4h", unread: 1 },
-];
+type With = "any" | "provider" | "driver";
 
-const chatMessages = [
-  { from: "user",     text: "The cleaner arrived 30 minutes late.",                time: "10:02 AM" },
-  { from: "provider", text: "I apologize for the delay, there was heavy traffic.", time: "10:05 AM" },
-  { from: "user",     text: "This keeps happening. I want a refund.",              time: "10:07 AM" },
-  { from: "system",   text: "Support agent joined the conversation.",              time: "10:10 AM" },
-  { from: "agent",    text: "Hello Sara, I can see the booking details. I will process a partial refund of EGP 50 to your wallet now.", time: "10:11 AM" },
-];
+export function ChatPage() {
+  const [withType, setWithType] = useState<With>("any");
+  const [search, setSearch] = useState("");
+  const [page, setPage] = useState(1);
+  const [selected, setSelected] = useState<CustomerChat | null>(null);
+  const debounced = useDebounced(search);
 
-export function ChatPage({ onToast }: { onToast?: (m: string) => void }) {
-  const [active, setActive] = useState(conversations[0].id);
-  const [message, setMessage] = useState("");
-  const activeConv = conversations.find(c => c.id === active) ?? conversations[0];
-  const notify = (m: string) => onToast ? onToast(m) : null;
+  const params = { with: withType, search: debounced.trim() || undefined, page, per_page: 30 };
+  const list = useQuery({ queryKey: ["support", "chats", params], queryFn: () => supportApi.chats(params), placeholderData: keepPreviousData });
 
   return (
-    <div className="rounded-xl border overflow-hidden flex" style={{ background: C.card, borderColor: C.border, height: "calc(100vh - 140px)" }}>
-      <div className="w-72 border-r flex flex-col shrink-0" style={{ borderColor: C.border }}>
-        <div className="p-4 border-b text-xs font-semibold uppercase tracking-wide" style={{ borderColor: C.border, color: C.textMuted }}>{t("Live Conversations")}</div>
-        <div className="flex-1 overflow-y-auto divide-y" style={{ borderColor: C.border }}>
-          {conversations.map(c => (
-            <div key={c.id} onClick={() => setActive(c.id)} className="p-4 cursor-pointer hover:bg-slate-50/60 transition-colors"
-              style={{ background: active === c.id ? C.bg : "transparent" }}>
-              <div className="flex items-center justify-between mb-1">
-                <span className="font-semibold text-xs" style={{ color: C.textPrimary }}>{c.user}</span>
-                <span className="text-xs" style={{ color: C.textMuted }}>{c.time}</span>
-              </div>
-              <div className="text-xs mb-1" style={{ color: C.textSecondary }}>{c.provider}</div>
-              <div className="text-xs truncate" style={{ color: C.textMuted }}>{c.last}</div>
+    <div className="space-y-4">
+      <div className="flex items-start gap-2 text-xs px-3 py-2 rounded-lg" style={{ background: C.blueLight, color: C.blueMid }}>
+        <Lock size={13} className="mt-0.5 shrink-0" />
+        {t("Private conversations between customers and providers or drivers. Read them only to resolve a complaint or dispute: each conversation you open is recorded in the audit log.")}
+      </div>
+
+      <div className="flex items-center gap-3 flex-wrap">
+        <CountTabs value={withType} onChange={v => { setWithType(v); setPage(1); setSelected(null); }} tabs={[
+          { key: "any", label: "All chats" }, { key: "provider", label: "With providers" }, { key: "driver", label: "With drivers" },
+        ]} />
+        <SearchBar placeholder={t("Search by customer, provider, driver or phone…")} value={search} onChange={v => { setSearch(v); setPage(1); }} />
+      </div>
+
+      {list.isError ? <ErrorBlock error={list.error} onRetry={() => list.refetch()} /> : (
+        <div className="grid grid-cols-1 lg:grid-cols-5 gap-4">
+          <div className="lg:col-span-2 space-y-3">
+            <div className="rounded-xl border overflow-hidden" style={{ background: C.card, borderColor: C.border, opacity: list.isPlaceholderData ? 0.6 : 1 }}>
+              {list.isPending ? <LoadingBlock height={240} />
+                : list.data.data.length === 0 ? <div className="text-center text-sm py-10" style={{ color: C.textMuted }}>{t("No conversations found.")}</div>
+                : list.data.data.map(chat => {
+                  const active = selected?.id === chat.id;
+                  return (
+                    <button key={chat.id} onClick={() => setSelected(chat)}
+                      className="w-full text-start px-4 py-3 border-b last:border-b-0 transition-colors"
+                      style={{ borderColor: C.border, background: active ? C.bg : "transparent" }}>
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-sm font-medium truncate" style={{ color: C.textPrimary }}>
+                          {chat.customer?.name || t("Deleted customer")} ↔ {chat.counterpart.name || "—"}
+                        </span>
+                        <span className="text-[11px] shrink-0" style={{ color: C.textMuted }}>{ago(chat.last_message_at ?? chat.created_at)}</span>
+                      </div>
+                      <div className="flex items-center justify-between gap-2 mt-0.5">
+                        <span className="text-xs truncate" style={{ color: C.textSecondary }}>{chat.last_message ?? "—"}</span>
+                        <span className="text-[10px] px-1.5 py-0.5 rounded shrink-0" style={{ background: C.bg, color: C.textMuted }}>
+                          {t(chat.counterpart.type === "provider" ? "Provider" : "Driver")} · {num(chat.messages_count)}
+                        </span>
+                      </div>
+                    </button>
+                  );
+                })}
             </div>
-          ))}
+            {list.data && <Pager page={list.data.meta.current_page} lastPage={list.data.meta.last_page} total={list.data.meta.total} onChange={setPage} />}
+          </div>
+
+          <div className="lg:col-span-3">
+            {selected ? <ChatView chat={selected} /> : (
+              <div className="flex flex-col items-center justify-center gap-2 rounded-xl border h-full min-h-[240px] text-sm"
+                style={{ background: C.card, borderColor: C.border, color: C.textMuted }}>
+                <Eye size={20} className="opacity-60" />
+                {t("Select a conversation to read it.")}
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+function ChatView({ chat }: { chat: CustomerChat }) {
+  const navigate = useNavigate();
+  const detail = useQuery({ queryKey: ["support", "chat", chat.id], queryFn: () => supportApi.chat(chat.id), staleTime: 60_000 });
+  const cp = chat.counterpart;
+
+  return (
+    <div className="rounded-xl border p-5 space-y-4" style={{ background: C.card, borderColor: C.border }}>
+      <div className="flex items-center justify-between gap-3 border-b pb-3 flex-wrap" style={{ borderColor: C.border }}>
+        <div className="flex items-center gap-2">
+          <Avatar name={chat.customer?.name || "?"} size={30} />
+          <div>
+            <button className="text-sm font-semibold hover:underline disabled:no-underline" style={{ color: C.textPrimary }}
+              disabled={!chat.customer} onClick={() => chat.customer && navigate(`/customers/${chat.customer.id}`)}>
+              {chat.customer?.name || t("Deleted customer")}
+            </button>
+            {chat.customer?.phone && <div className="text-xs" style={{ color: C.textMuted }} dir="ltr">{chat.customer.phone}</div>}
+          </div>
+        </div>
+        <div className="text-end">
+          {cp.type === "provider" ? (
+            <button className="text-sm font-semibold hover:underline" style={{ color: C.textPrimary }} onClick={() => navigate(`/providers/registry/${cp.id}`)}>
+              {cp.name || "—"}
+            </button>
+          ) : <div className="text-sm font-semibold" style={{ color: C.textPrimary }}>{cp.name || "—"}</div>}
+          <div className="text-xs" style={{ color: C.textMuted }}>
+            {t(cp.type === "provider" ? "Provider" : "Driver")}{cp.phone && <> · <span dir="ltr">{cp.phone}</span></>}
+          </div>
         </div>
       </div>
 
-      <div className="flex-1 flex flex-col">
-        <div className="px-6 py-4 border-b flex items-center justify-between" style={{ borderColor: C.border, background: "#F8FAFC" }}>
-          <div>
-            <div className="font-bold text-sm" style={{ color: C.textPrimary }}>{activeConv.user} ↔ {activeConv.provider}</div>
-            <div className="text-xs" style={{ color: C.textMuted }}>{t("Session ID:")} {activeConv.id}</div>
-          </div>
-          <OutlineBtn small onClick={() => notify("Connecting to user phone line…")}><Phone size={12} />{t("Call User")}</OutlineBtn>
-        </div>
+      {detail.isPending ? <LoadingBlock height={200} />
+        : detail.isError ? <ErrorBlock error={detail.error} onRetry={() => detail.refetch()} />
+        : <MessageThread messages={detail.data.messages} ownSide={cp.type} />}
 
-        <div className="flex-1 p-6 overflow-y-auto space-y-4">
-          {chatMessages.map((m, i) => (
-            <div key={i} className={`flex flex-col ${m.from === "agent" ? "items-end" : m.from === "system" ? "items-center" : "items-start"}`}>
-              {m.from === "system" ? (
-                <span className="text-xs px-3 py-1 rounded-full border" style={{ borderColor: C.border, background: C.bg, color: C.textMuted }}>{m.text}</span>
-              ) : (
-                <>
-                  <div className="text-xs mb-1" style={{ color: C.textMuted }}>
-                    {m.from === "user" ? activeConv.user : m.from === "provider" ? activeConv.provider : "Support Agent"} · {m.time}
-                  </div>
-                  <div className="max-w-md px-4 py-2.5 rounded-xl text-xs leading-relaxed"
-                    style={{
-                      background: m.from === "user" ? C.blueLight : m.from === "provider" ? C.bg : C.gold,
-                      color: m.from === "user" ? C.blueMid : m.from === "provider" ? C.textPrimary : "#fff",
-                      border: m.from === "provider" ? `1px solid ${C.border}` : "none",
-                    }}>
-                    {m.text}
-                  </div>
-                </>
-              )}
-            </div>
-          ))}
-        </div>
-
-        <div className="p-4 border-t flex gap-2" style={{ borderColor: C.border, background: C.bg }}>
-          <input value={message} onChange={e => setMessage(e.target.value)}
-            placeholder={t("Type agent message into thread…")}
-            className="flex-1 px-3 py-2 rounded-lg border text-sm outline-none" style={{ borderColor: C.border, background: C.card, color: C.textPrimary }}
-            onKeyDown={e => { if (e.key === "Enter" && message.trim()) { notify("Message sent to conversation."); setMessage(""); } }} />
-          <button onClick={() => { if (message.trim()) { notify("Message sent to conversation."); setMessage(""); } }}
-            className="px-4 py-2 rounded-lg text-xs font-medium flex items-center gap-1.5" style={{ background: C.gold, color: "#fff" }}>
-            <Send size={13} />{t("Send")}
-          </button>
-        </div>
+      <div className="text-[11px] border-t pt-3" style={{ borderColor: C.border, color: C.textMuted }}>
+        {t("Read-only.")} {t("Started")} {dateTime(chat.created_at)} · {num(chat.messages_count)} {t("messages")}
+        {chat.messages_count > 500 && <> · {t("Showing the first 500 messages.")}</>}
       </div>
     </div>
   );

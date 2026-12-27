@@ -1,394 +1,306 @@
+// Provider compliance: every provider account run through rule-based checks (identity, company papers, module
+// documents, expiry, rating, cancellations) with a score = passed / applicable checks, documents and driver
+// approval state, expiring documents and the latest verification decisions. Read-only; providers are approved,
+// rejected or suspended from the verification queue / provider profile.
 import React, { useState } from "react";
-import {
-  ShieldCheck, Clock, Award, AlertOctagon, FileText, CheckCircle2,
-  AlertTriangle, XCircle, Search, Filter, ArrowRight, ShieldAlert,
-  Calendar, RefreshCw, Send, Lock, ChevronRight, Check
-} from "lucide-react";
+import { useNavigate } from "react-router";
+import { keepPreviousData, useQuery } from "@tanstack/react-query";
+import { AlertTriangle, CheckCircle2, FileText, Gauge, ShieldCheck, Truck } from "lucide-react";
 import { C } from "@/theme";
 import { t } from "@/i18n";
-import {
-  KPICard, SectionHeader, TableWrapper, Th, Td, StatusBadge,
-  SearchBar, PrimaryBtn, OutlineBtn, IconBtn, Avatar, Toast
-} from "@/components/ui/CommonUI";
+import { Avatar, KPICard, SearchBar, SkeletonRow, StatusBadge, TableWrapper, Td, Th } from "@/components/ui/CommonUI";
+import { EmptyRow, ErrorBlock, LoadingBlock, Pager } from "@/components/ui/DataStates";
+import { FilterSelect, RefreshButton } from "@/components/ui/Toolbar";
+import { EmptyNote, Panel } from "@/components/service-modules/Panels";
+import { providersApi, type ComplianceListParams } from "@/api/endpoints";
+import { useDebounced } from "@/api/useDebounced";
+import { ago, codeLabel, date, num } from "@/api/format";
+import type { ComplianceCheck, ComplianceProvider, ComplianceSummary, ProviderStatus } from "@/api/types";
 
-interface ExpirationRecord {
-  id: string;
-  providerName: string;
-  category: string;
-  tier: "Platinum" | "Gold" | "Silver" | "Probationary";
-  docType: string;
-  expiryDate: string;
-  daysRemaining: number;
-  complianceScore: number;
-  status: "valid" | "warning" | "critical" | "expired";
-}
+const CHECK_LABELS: Record<ComplianceCheck, string> = {
+  national_id: "National ID number",
+  identity_docs: "ID images (front and back)",
+  company_docs: "Commercial register and tax card",
+  module_docs: "Required module documents",
+  no_expired_docs: "No expired documents",
+  rating: "Rating",
+  cancellations: "Cancellation rate",
+};
 
-const MOCK_EXPIRATIONS: ExpirationRecord[] = [
-  {
-    id: "PRV-8812",
-    providerName: "Al-Baraka Towing & Recovery",
-    category: "Roadside & Assistance",
-    tier: "Platinum",
-    docType: "Commercial Register & Tax ID",
-    expiryDate: "2026-09-18",
-    daysRemaining: 8,
-    complianceScore: 98,
-    status: "critical",
-  },
-  {
-    id: "PRV-7740",
-    providerName: "Modern Home Plumbing Co.",
-    category: "Home Services",
-    tier: "Gold",
-    docType: "Technician Insurance Policy",
-    expiryDate: "2026-09-24",
-    daysRemaining: 14,
-    complianceScore: 92,
-    status: "critical",
-  },
-  {
-    id: "PRV-6591",
-    providerName: "Cairo Quick Logistics",
-    category: "Parcel & Courier Delivery",
-    tier: "Silver",
-    docType: "Fleet Vehicle Inspection Certificates",
-    expiryDate: "2026-10-04",
-    daysRemaining: 24,
-    complianceScore: 85,
-    status: "warning",
-  },
-  {
-    id: "PRV-5402",
-    providerName: "Gourmet Kitchen Group",
-    category: "Food Delivery & Dining",
-    tier: "Gold",
-    docType: "Health & Sanitation Permit",
-    expiryDate: "2026-10-12",
-    daysRemaining: 32,
-    complianceScore: 94,
-    status: "valid",
-  },
-  {
-    id: "PRV-4319",
-    providerName: "El-Nile Auto Repair",
-    category: "Car Maintenance",
-    tier: "Probationary",
-    docType: "Criminal Background Checks",
-    expiryDate: "2026-09-08",
-    daysRemaining: -2,
-    complianceScore: 68,
-    status: "expired",
-  },
+const ROLE_OPTIONS = [
+  { value: "", label: "All roles" },
+  { value: "company", label: "Company" },
+  { value: "freelance", label: "Freelance" },
+  { value: "handyman", label: "Handyman" },
+  { value: "provider", label: "Provider" },
 ];
 
-interface DisciplinaryLog {
-  id: string;
-  provider: string;
-  type: "Warning" | "Suspension" | "Restored" | "Tier Upgrade";
-  reason: string;
-  date: string;
-  admin: string;
-}
+const DECISION_LABELS: Record<string, string> = {
+  "provider.approve": "Approved",
+  "provider.reject": "Rejected",
+  "provider.suspend": "Suspended",
+  "provider.reactivate": "Reactivated",
+  "provider.document_approve": "Document approved",
+  "provider.document_reject": "Document rejected",
+};
 
-const MOCK_DISCIPLINARY: DisciplinaryLog[] = [
-  { id: "AUD-991", provider: "El-Nile Auto Repair", type: "Suspension", reason: "Expired criminal background check documentation", date: "2026-09-09", admin: "Super Admin" },
-  { id: "AUD-988", provider: "Al-Baraka Towing", type: "Warning", reason: "SLA response breach on 2 emergency calls", date: "2026-09-07", admin: "Ops Manager" },
-  { id: "AUD-982", provider: "Modern Home Plumbing", type: "Tier Upgrade", reason: "Promoted from Silver to Gold after 100 clean jobs", date: "2026-09-04", admin: "Super Admin" },
-  { id: "AUD-975", provider: "Cairo Express Drivers", type: "Restored", reason: "Updated vehicle inspection uploaded and verified", date: "2026-09-01", admin: "Compliance Officer" },
-];
+const scoreColor = (s: number | null) => (s === null ? C.textMuted : s === 100 ? C.green : s >= 50 ? C.orange : C.red);
+
+function checkLabel(key: ComplianceCheck, d?: ComplianceSummary) {
+  if (key === "rating" && d) return `${t("Rating")} ≥ ${d.rules.min_rating}`;
+  if (key === "cancellations" && d) return `${t("Cancellation rate")} < ${d.rules.max_cancel_rate}%`;
+  return t(CHECK_LABELS[key]);
+}
 
 export function ComplianceScoreboardPage() {
-  const [search, setSearch] = useState("");
-  const [tierFilter, setTierFilter] = useState<string>("all");
-  const [statusFilter, setStatusFilter] = useState<string>("all");
-  const [toastMsg, setToastMsg] = useState<string | null>(null);
-
-  const filteredExpirations = MOCK_EXPIRATIONS.filter(e => {
-    const matchesSearch = e.providerName.toLowerCase().includes(search.toLowerCase()) ||
-      e.id.toLowerCase().includes(search.toLowerCase()) ||
-      e.category.toLowerCase().includes(search.toLowerCase()) ||
-      e.docType.toLowerCase().includes(search.toLowerCase());
-    const matchesTier = tierFilter === "all" || e.tier.toLowerCase() === tierFilter.toLowerCase();
-    const matchesStatus = statusFilter === "all" || e.status === statusFilter;
-    return matchesSearch && matchesTier && matchesStatus;
-  });
-
-  const handleSendReminder = (providerName: string) => {
-    setToastMsg(`KYC renewal notification & SMS sent to ${providerName}.`);
-  };
-
-  const handleMassRemind = () => {
-    setToastMsg("Mass renewal reminders sent to 28 providers with expiring credentials.");
-  };
-
-  const handleAuditExport = () => {
-    setToastMsg("Exporting full compliance audit log & credential records...");
-  };
+  const summary = useQuery({ queryKey: ["providers", "compliance"], queryFn: providersApi.compliance });
+  const d = summary.data;
+  const [failing, setFailing] = useState<ComplianceCheck | "any" | "">("");
 
   return (
-    <div className="flex flex-col gap-6 p-6">
-      {toastMsg && <Toast msg={toastMsg} onClose={() => setToastMsg(null)} />}
+    <div className="space-y-6">
+      <div className="p-3.5 rounded-2xl border flex items-center justify-between gap-3"
+        style={{ background: C.card, borderColor: C.border }}>
+        <div className="text-xs" style={{ color: C.textSecondary }}>
+          {t("Score = checks passed out of the checks that apply to the provider. Status changes are made from the verification queue.")}
+        </div>
+        <RefreshButton busy={summary.isFetching} onClick={() => summary.refetch()} />
+      </div>
 
-      {/* Header */}
-      <SectionHeader
-        title="Compliance & KYC Scoreboard"
-        subtitle="End-to-end verification pipeline, credential expiration monitor & provider tiers"
-        actions={
-          <div className="flex items-center gap-2">
-            <OutlineBtn onClick={handleAuditExport}>
-              {t("Export Audit Ledger")}
-            </OutlineBtn>
-            <PrimaryBtn onClick={handleMassRemind}>
-              <Send size={14} className="mr-1" />
-              {t("Send Mass Renewal Notices")}
-            </PrimaryBtn>
+      {summary.isPending ? <LoadingBlock label="Loading compliance…" height={130} /> : summary.isError ? (
+        <ErrorBlock error={summary.error} onRetry={() => summary.refetch()} />
+      ) : d && (
+        <>
+          <div className="grid grid-cols-2 xl:grid-cols-4 gap-3.5">
+            <KPICard title="Average score" value={d.providers.average_score === null ? "—" : `${d.providers.average_score}%`}
+              sub={`${num(d.providers.total)} ${t("providers checked")}`} icon={<Gauge size={15} />} accent={C.gold} />
+            <KPICard title="All checks passed" value={num(d.providers.all_passed)}
+              sub={`${num(d.providers.bands.partial)} ${t("partly")} · ${num(d.providers.bands.low)} ${t("below 50%")}`}
+              icon={<ShieldCheck size={15} />} accent={C.green} />
+            <KPICard title="Awaiting verification" value={num(d.providers.by_status.pending ?? 0)}
+              sub={`${num(d.providers.by_status.suspended ?? 0)} ${t("suspended")} · ${num(d.providers.by_status.rejected ?? 0)} ${t("rejected")}`}
+              icon={<AlertTriangle size={15} />} accent={C.orange} />
+            <KPICard title="Drivers pending approval" value={num(d.drivers.approval.pending ?? 0)}
+              sub={`${num(d.drivers.total)} ${t("delivery drivers")} · ${num(d.drivers.approval.approved ?? 0)} ${t("approved")}`}
+              icon={<Truck size={15} />} accent={C.purple} />
           </div>
-        }
-      />
 
-      {/* KPI Bar */}
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
-        <KPICard
-          title="Verification Pipeline"
-          value="142 Applications"
-          sub="Avg review time: 1.8 days"
-          trend="-12% queue"
-          trendUp={true}
-          icon={<ShieldCheck size={16} />}
-          accent={C.blue}
-        />
-        <KPICard
-          title="Expiring Credentials"
-          value="28 Providers"
-          sub="12 critical (<15 days)"
-          trend="+4 expiring"
-          trendUp={false}
-          icon={<Clock size={16} />}
-          accent={C.orange}
-        />
-        <KPICard
-          title="High Tier Providers"
-          value="86.4%"
-          sub="Platinum & Gold Tier status"
-          trend="+2.5%"
-          trendUp={true}
-          icon={<Award size={16} />}
-          accent={C.green}
-        />
-        <KPICard
-          title="Disciplinary Actions"
-          value="9 Logs"
-          sub="5 warnings, 3 suspensions, 1 restored"
-          trend="-2 actioned"
-          trendUp={true}
-          icon={<AlertOctagon size={16} />}
-          accent={C.red}
-        />
-      </div>
-
-      {/* 4-Stage Verification Funnel Pipeline */}
-      <div className="rounded-xl border p-5" style={{ background: C.card, borderColor: C.border }}>
-        <div className="flex items-center justify-between mb-4">
-          <div>
-            <h3 className="text-sm font-bold" style={{ color: C.textPrimary }}>{t("Provider Onboarding & Verification Funnel")}</h3>
-            <p className="text-xs mt-0.5" style={{ color: C.textSecondary }}>{t("Current distribution of provider applications across onboarding stages")}</p>
-          </div>
-          <span className="text-xs font-mono font-semibold text-blue-600 bg-blue-50 px-2.5 py-1 rounded-full">
-            {t("142 Total in Pipeline")}
-          </span>
-        </div>
-
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-          {[
-            { stage: "Stage 1", title: "Document Review", count: 45, color: "#3B82F6", sub: "ID, Tax & Licensing" },
-            { stage: "Stage 2", title: "Background Checks", count: 38, color: "#8B5CF6", sub: "Criminal record & background" },
-            { stage: "Stage 3", title: "Vehicle / Equipment", count: 32, color: "#F59E0B", sub: "Tools & vehicle inspection" },
-            { stage: "Stage 4", title: "Ready for Activation", count: 27, color: "#10B981", sub: "Final supervisor signoff" },
-          ].map((item, idx) => (
-            <div key={idx} className="p-4 rounded-xl border relative overflow-hidden flex flex-col justify-between"
-              style={{ borderColor: C.border, background: C.bg }}>
-              <div className="flex items-center justify-between mb-2">
-                <span className="text-[11px] font-bold uppercase tracking-wider text-gray-400">{t(item.stage)}</span>
-                <span className="w-2.5 h-2.5 rounded-full" style={{ background: item.color }} />
-              </div>
-              <div>
-                <div className="text-2xl font-bold tracking-tight" style={{ color: C.textPrimary }}>{item.count}</div>
-                <div className="text-xs font-semibold mt-1" style={{ color: C.textPrimary }}>{t(item.title)}</div>
-                <div className="text-[11px] mt-0.5" style={{ color: C.textMuted }}>{t(item.sub)}</div>
-              </div>
-              <div className="mt-3 pt-3 border-t flex items-center justify-between text-xs font-medium"
-                style={{ borderColor: C.border, color: item.color }}>
-                <span>{t("View Queue")}</span>
-                <ChevronRight size={14} className="rtl:rotate-180" />
-              </div>
-            </div>
-          ))}
-        </div>
-      </div>
-
-      {/* Filter and Expiration Ledger */}
-      <div className="flex flex-col md:flex-row items-stretch md:items-center justify-between gap-4">
-        <SearchBar
-          placeholder="Search by provider name, document type, ID or category..."
-          value={search}
-          onChange={setSearch}
-        />
-
-        <div className="flex flex-wrap items-center gap-2">
-          {/* Tier Filter */}
-          <select
-            value={tierFilter}
-            onChange={e => setTierFilter(e.target.value)}
-            className="px-3 py-2 rounded-lg border text-xs outline-none cursor-pointer"
-            style={{ background: C.card, borderColor: C.border, color: C.textPrimary }}
-          >
-            <option value="all">{t("All Tiers")}</option>
-            <option value="Platinum">{t("Platinum Tier")}</option>
-            <option value="Gold">{t("Gold Tier")}</option>
-            <option value="Silver">{t("Silver Tier")}</option>
-            <option value="Probationary">{t("Probationary Tier")}</option>
-          </select>
-
-          {/* Expiration Status Filter */}
-          <select
-            value={statusFilter}
-            onChange={e => setStatusFilter(e.target.value)}
-            className="px-3 py-2 rounded-lg border text-xs outline-none cursor-pointer"
-            style={{ background: C.card, borderColor: C.border, color: C.textPrimary }}
-          >
-            <option value="all">{t("All Statuses")}</option>
-            <option value="critical">{t("Critical (<15 Days)")}</option>
-            <option value="warning">{t("Warning (<30 Days)")}</option>
-            <option value="valid">{t("Valid (>30 Days)")}</option>
-            <option value="expired">{t("Expired")}</option>
-          </select>
-        </div>
-      </div>
-
-      {/* Credential Expiration Ledger */}
-      <TableWrapper>
-        <thead>
-          <tr>
-            <Th>Provider & Merchant</Th>
-            <Th>Category</Th>
-            <Th>Tier Rating</Th>
-            <Th>Document Type</Th>
-            <Th>Expiration Countdown</Th>
-            <Th>Compliance Score</Th>
-            <Th right>Actions</Th>
-          </tr>
-        </thead>
-        <tbody>
-          {filteredExpirations.map((item) => {
-            const isCritical = item.daysRemaining <= 15 && item.daysRemaining >= 0;
-            const isExpired = item.daysRemaining < 0;
-
-            return (
-              <tr key={item.id} className="hover:bg-gray-50/50 transition-colors">
-                <Td>
-                  <div className="flex items-center gap-3">
-                    <Avatar name={item.providerName} size={34} />
-                    <div>
-                      <div className="font-semibold text-sm" style={{ color: C.textPrimary }}>{item.providerName}</div>
-                      <div className="text-xs font-mono" style={{ color: C.textMuted }}>{item.id}</div>
-                    </div>
-                  </div>
-                </Td>
-                <Td>
-                  <span className="text-xs font-medium" style={{ color: C.textSecondary }}>{item.category}</span>
-                </Td>
-                <Td>
-                  <span className="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-semibold"
-                    style={{
-                      background: item.tier === "Platinum" ? "#EFF6FF" : item.tier === "Gold" ? "#FEF3C7" : item.tier === "Silver" ? "#F1F5F9" : "#FEE2E2",
-                      color: item.tier === "Platinum" ? "#1D4ED8" : item.tier === "Gold" ? "#D97706" : item.tier === "Silver" ? "#475569" : "#DC2626",
-                    }}>
-                    ⭐ {item.tier}
-                  </span>
-                </Td>
-                <Td>
-                  <div className="flex items-center gap-1.5 text-xs">
-                    <FileText size={13} color={C.textMuted} />
-                    <span style={{ color: C.textPrimary }}>{item.docType}</span>
-                  </div>
-                </Td>
-                <Td>
-                  <div className="flex flex-col gap-0.5">
-                    <span className={`text-xs font-bold font-mono ${isExpired ? "text-red-600" : isCritical ? "text-amber-600" : "text-emerald-600"}`}>
-                      {isExpired ? `Expired ${Math.abs(item.daysRemaining)}d ago` : `${item.daysRemaining} days left`}
+          <div className="grid grid-cols-1 xl:grid-cols-3 gap-4">
+            <Panel title="Checks" subtitle="Providers failing each check, out of those it applies to. Click to list them.">
+              {d.checks.map(c => (
+                <button key={c.key} onClick={() => setFailing(failing === c.key ? "" : c.key)} disabled={!c.applicable}
+                  className="w-full text-start py-2 border-b last:border-b-0 disabled:opacity-60" style={{ borderColor: C.border }}>
+                  <div className="flex items-center justify-between text-xs">
+                    <span className="font-semibold" style={{ color: failing === c.key ? C.gold : C.textPrimary }}>{checkLabel(c.key, d)}</span>
+                    <span className="font-mono" style={{ color: c.failing ? C.red : C.textMuted }}>
+                      {c.applicable ? `${num(c.failing)} / ${num(c.applicable)}` : t("not applicable")}
                     </span>
-                    <span className="text-[10px]" style={{ color: C.textMuted }}>Due: {item.expiryDate}</span>
                   </div>
-                </Td>
-                <Td>
-                  <div className="flex items-center gap-2">
-                    <div className="w-12 h-1.5 rounded-full overflow-hidden bg-gray-200">
-                      <div className="h-full rounded-full"
-                        style={{
-                          width: `${item.complianceScore}%`,
-                          background: item.complianceScore >= 90 ? C.green : item.complianceScore >= 75 ? C.orange : C.red
-                        }} />
-                    </div>
-                    <span className="text-xs font-bold font-mono">{item.complianceScore}/100</span>
+                  <div className="h-1.5 rounded-full overflow-hidden mt-1.5" style={{ background: C.bg }}>
+                    <div className="h-full rounded-full" style={{ width: c.applicable ? `${(c.failing / c.applicable) * 100}%` : 0, background: C.red }} />
                   </div>
-                </Td>
-                <Td right>
-                  <div className="flex items-center justify-end gap-1.5">
-                    <button
-                      onClick={() => handleSendReminder(item.providerName)}
-                      className="px-2.5 py-1 rounded-lg border text-xs font-medium hover:bg-gray-50 transition-colors"
-                      style={{ borderColor: C.border, color: C.blueMid }}
-                    >
-                      {t("Send Notice")}
-                    </button>
-                  </div>
-                </Td>
-              </tr>
-            );
-          })}
-        </tbody>
-      </TableWrapper>
-
-      {/* Disciplinary & Audit Log */}
-      <div className="rounded-xl border p-5" style={{ background: C.card, borderColor: C.border }}>
-        <div className="flex items-center justify-between mb-4">
-          <div>
-            <h3 className="text-sm font-bold" style={{ color: C.textPrimary }}>{t("Disciplinary & Governance Audit Log")}</h3>
-            <p className="text-xs mt-0.5" style={{ color: C.textSecondary }}>{t("Recent enforcement actions, warnings, suspensions and tier overrides")}</p>
-          </div>
-          <OutlineBtn onClick={() => setToastMsg("Opening governance override panel...")} small>
-            {t("Supervisor Override")}
-          </OutlineBtn>
-        </div>
-
-        <div className="space-y-3">
-          {MOCK_DISCIPLINARY.map((log) => (
-            <div key={log.id} className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 p-3 rounded-lg border text-xs"
-              style={{ borderColor: C.border, background: C.bg }}>
-              <div className="flex items-center gap-3">
-                <span className="px-2 py-0.5 rounded font-semibold text-[11px]"
-                  style={{
-                    background: log.type === "Suspension" ? C.redLight : log.type === "Warning" ? C.orangeLight : log.type === "Restored" ? C.greenLight : C.purpleLight,
-                    color: log.type === "Suspension" ? C.red : log.type === "Warning" ? C.orange : log.type === "Restored" ? C.greenText : C.purple,
-                  }}>
-                  {t(log.type)}
-                </span>
-                <div>
-                  <span className="font-bold" style={{ color: C.textPrimary }}>{log.provider}</span>
-                  <span className="mx-1.5" style={{ color: C.textMuted }}>—</span>
-                  <span style={{ color: C.textSecondary }}>{log.reason}</span>
+                </button>
+              ))}
+            </Panel>
+            <Panel title="Score rules" subtitle={`${t("Ratings and bookings of the last")} ${d.rules.window_days} ${t("days")}`}>
+              <ul className="text-xs space-y-1.5" style={{ color: C.textSecondary }}>
+                <li>• {t("National ID number and both ID images on the account.")}</li>
+                <li>• {t("Companies: commercial register and tax card uploaded.")}</li>
+                <li>• {t("Module documents: every document the provider's modules require is approved (only when a module requires documents).")}</li>
+                <li>• {t("No uploaded document is expired (only when the provider uploaded documents).")}</li>
+                <li>• {`${t("Average rating at least")} ${d.rules.min_rating} (${t("from")} ${d.rules.min_reviews} ${t("ratings")})`}</li>
+                <li>• {`${t("Cancelled or no-show below")} ${d.rules.max_cancel_rate}% ${t("of closed bookings")} (${t("from")} ${d.rules.min_bookings} ${t("closed bookings")})`}</li>
+                <li>• {t("A check that does not apply is left out of the score.")}</li>
+              </ul>
+            </Panel>
+            <Panel title="Documents" subtitle="Module documents uploaded by providers and drivers">
+              <DocRow label="Required document types" value={d.documents.required_types + d.documents.module_requirements} />
+              <DocRow label="Provider uploads" value={d.documents.uploaded}
+                sub={Object.entries(d.documents.by_status).map(([k, v]) => `${codeLabel(k)} ${num(v)}`).join(" · ")} />
+              <DocRow label="Expired" value={d.documents.expired + d.drivers.documents_expired} danger />
+              <DocRow label={`${t("Expiring within")} ${d.rules.expiring_days} ${t("days")}`} value={d.documents.expiring_soon + d.drivers.documents_expiring_soon} />
+              <DocRow label="Driver documents" value={Object.values(d.drivers.documents).reduce((a, b) => a + b, 0)}
+                sub={Object.entries(d.drivers.documents).map(([k, v]) => `${codeLabel(k)} ${num(v)}`).join(" · ")} />
+              <DocRow label="Module applications" value={Object.values(d.documents.module_applications).reduce((a, b) => a + b, 0)}
+                sub={Object.entries(d.documents.module_applications).map(([k, v]) => `${codeLabel(k)} ${num(v)}`).join(" · ")} />
+              {d.documents.required_types + d.documents.module_requirements === 0 && (
+                <div className="text-[11px] mt-2 flex gap-1.5" style={{ color: C.textMuted }}>
+                  <FileText size={12} className="shrink-0 mt-0.5" />
+                  {t("No module requires documents yet, so the module documents check applies to nobody.")}
                 </div>
-              </div>
+              )}
+            </Panel>
+          </div>
+        </>
+      )}
 
-              <div className="flex items-center gap-3 shrink-0 text-[11px]" style={{ color: C.textMuted }}>
-                <span>By: {log.admin}</span>
-                <span>•</span>
-                <span>{log.date}</span>
-              </div>
-            </div>
-          ))}
+      <ProviderChecks summary={d} failing={failing} setFailing={setFailing} />
+
+      {d && (
+        <div className="grid grid-cols-1 xl:grid-cols-2 gap-4">
+          <Panel title="Expiring and expired documents" subtitle={`${t("Expired or expiring within")} ${d.rules.expiring_days} ${t("days")}`}>
+            {d.expiring.length === 0 ? <EmptyNote label="No document with an expiry date is due." /> : (
+              <TableWrapper>
+                <thead><tr><Th>{t("Owner")}</Th><Th>{t("Document")}</Th><Th>{t("Expires")}</Th><Th right>{t("Days left")}</Th></tr></thead>
+                <tbody>
+                  {d.expiring.map(e => (
+                    <ExpiringRow key={`${e.owner}-${e.owner_id}-${e.document}-${e.expires_at}`} e={e} />
+                  ))}
+                </tbody>
+              </TableWrapper>
+            )}
+          </Panel>
+          <Panel title="Latest verification decisions" subtitle="Provider and document decisions made in this dashboard (audit log)">
+            {d.decisions.length === 0 ? <EmptyNote label="No decisions recorded yet." /> : d.decisions.map(x => (
+              <DecisionRow key={x.id} x={x} />
+            ))}
+          </Panel>
         </div>
+      )}
+    </div>
+  );
+}
+
+function DocRow({ label, value, sub, danger }: { label: string; value: number; sub?: string; danger?: boolean }) {
+  return (
+    <div className="flex items-start justify-between py-1.5 border-b last:border-b-0 text-xs gap-3" style={{ borderColor: C.border }}>
+      <div>
+        <div style={{ color: C.textPrimary }}>{t(label)}</div>
+        {sub && <div className="text-[11px]" style={{ color: C.textMuted }}>{sub}</div>}
+      </div>
+      <span className="font-mono font-semibold" style={{ color: danger && value ? C.red : C.textPrimary }}>{num(value)}</span>
+    </div>
+  );
+}
+
+function ExpiringRow({ e }: { e: ComplianceSummary["expiring"][number] }) {
+  const navigate = useNavigate();
+  const to = e.owner === "driver" ? `/staff/drivers/${e.owner_id}` : `/providers/registry/${e.owner_id}`;
+  return (
+    <tr className="cursor-pointer hover:bg-slate-500/5" onClick={() => navigate(to)}>
+      <Td><div className="text-xs font-semibold" dir="auto">{e.name ?? `#${e.owner_id}`}</div>
+        <div className="text-[11px]" style={{ color: C.textMuted }}>{t(e.owner === "driver" ? "Driver" : "Provider")}</div></Td>
+      <Td><span className="text-xs">{codeLabel(e.document)}</span> <StatusBadge status={e.status} /></Td>
+      <Td><span className="text-xs">{date(e.expires_at)}</span></Td>
+      <Td right mono><span style={{ color: e.days_left < 0 ? C.red : e.days_left <= 7 ? C.orange : undefined }}>{e.days_left}</span></Td>
+    </tr>
+  );
+}
+
+function DecisionRow({ x }: { x: ComplianceSummary["decisions"][number] }) {
+  const navigate = useNavigate();
+  return (
+    <div className="py-2 border-b last:border-b-0 text-xs" style={{ borderColor: C.border }}>
+      <div className="flex items-center justify-between gap-3">
+        <div className="min-w-0">
+          <span className="font-semibold" style={{ color: x.action.endsWith("reject") || x.action.endsWith("suspend") ? C.red : C.green }}>
+            {t(DECISION_LABELS[x.action] ?? x.action)}
+          </span>
+          {x.provider && (
+            <button className="ms-2 hover:underline" dir="auto" style={{ color: C.textPrimary }} onClick={() => navigate(`/providers/registry/${x.provider!.id}`)}>
+              {x.provider.name ?? `#${x.provider.id}`}
+            </button>
+          )}
+        </div>
+        <span className="text-[11px] shrink-0" style={{ color: C.textMuted }}>{ago(x.created_at)}</span>
+      </div>
+      <div className="text-[11px] mt-0.5" style={{ color: C.textMuted }}>
+        {x.admin && <span>{t("By")} {x.admin}</span>}
+        {x.reason && <span dir="auto"> · {x.reason}</span>}
       </div>
     </div>
+  );
+}
+
+function ProviderChecks({ summary, failing, setFailing }: {
+  summary?: ComplianceSummary; failing: ComplianceCheck | "any" | ""; setFailing: (v: ComplianceCheck | "any" | "") => void;
+}) {
+  const navigate = useNavigate();
+  const [status, setStatus] = useState<ProviderStatus | "">("");
+  const [role, setRole] = useState("");
+  const [sort, setSort] = useState<"score" | "newest">("score");
+  const [search, setSearch] = useState("");
+  const [page, setPage] = useState(1);
+  const debounced = useDebounced(search);
+  const params: ComplianceListParams = {
+    status: status || undefined, role: role || undefined, failing: failing || undefined,
+    search: debounced.trim() || undefined, sort, page, per_page: 20,
+  };
+  const list = useQuery({
+    queryKey: ["providers", "compliance", "list", params],
+    queryFn: () => providersApi.complianceProviders(params),
+    placeholderData: keepPreviousData,
+  });
+  const reset = <T,>(fn: (v: T) => void) => (v: T) => { fn(v); setPage(1); };
+
+  return (
+    <Panel title="Providers" subtitle="Lowest score first. Open a provider to review documents or change its status.">
+      <div className="flex items-center gap-2 flex-wrap mb-3">
+        <SearchBar placeholder="Search by name, company, email, phone or ID…" value={search} onChange={reset(setSearch)} />
+        <FilterSelect label="Status" value={status} onChange={reset(setStatus)} options={[
+          { value: "", label: "All statuses" }, { value: "active", label: "Active" }, { value: "pending", label: "Pending" },
+          { value: "suspended", label: "Suspended" }, { value: "rejected", label: "Rejected" },
+        ]} />
+        <FilterSelect label="Role" value={role} onChange={reset(setRole)} options={ROLE_OPTIONS} />
+        <FilterSelect label="Failing check" value={failing} onChange={reset(setFailing)} options={[
+          { value: "", label: "Any result" }, { value: "any", label: "Failing any check" },
+          ...(Object.keys(CHECK_LABELS) as ComplianceCheck[]).map(k => ({ value: k, label: CHECK_LABELS[k] })),
+        ]} />
+        <FilterSelect label="Sort" value={sort} onChange={reset(setSort)} options={[
+          { value: "score", label: "Lowest score first" }, { value: "newest", label: "Newest first" },
+        ]} />
+      </div>
+      {list.isError ? <ErrorBlock error={list.error} onRetry={() => list.refetch()} /> : (
+        <>
+          <TableWrapper>
+            <thead><tr>
+              <Th>{t("Provider")}</Th><Th>{t("Status")}</Th><Th right>{t("Score")}</Th><Th>{t("Failing checks")}</Th>
+              <Th right>{t("Rating")}</Th><Th right>{t("Cancellation rate")}</Th>
+            </tr></thead>
+            <tbody>
+              {list.isPending ? <SkeletonRow cols={6} /> : list.data.data.length === 0 ? (
+                <EmptyRow cols={6} label="No provider matches these filters." />
+              ) : list.data.data.map(p => (
+                <ProviderRow key={p.id} p={p} summary={summary} onOpen={() => navigate(`/providers/registry/${p.id}`)} />
+              ))}
+            </tbody>
+          </TableWrapper>
+          {list.data && <Pager page={list.data.meta.current_page} lastPage={list.data.meta.last_page} total={list.data.meta.total} onChange={setPage} />}
+        </>
+      )}
+    </Panel>
+  );
+}
+
+function ProviderRow({ p, summary, onOpen }: { p: ComplianceProvider; summary?: ComplianceSummary; onOpen: () => void }) {
+  return (
+    <tr className="cursor-pointer hover:bg-slate-500/5" onClick={onOpen}>
+      <Td>
+        <div className="flex items-center gap-2">
+          <Avatar name={p.name || "?"} />
+          <div className="min-w-0">
+            <div className="text-xs font-semibold truncate" dir="auto">{p.name || `#${p.id}`}</div>
+            <div className="text-[11px]" style={{ color: C.textMuted }}>
+              {p.role ? codeLabel(p.role) : "—"}{p.city && <span dir="auto"> · {p.city}</span>}
+            </div>
+          </div>
+        </div>
+      </Td>
+      <Td><StatusBadge status={p.status} /></Td>
+      <Td right mono><span className="font-bold" style={{ color: scoreColor(p.score) }}>{p.score === null ? "—" : `${p.score}%`}</span></Td>
+      <Td>
+        {p.failing.length === 0 ? (
+          <span className="inline-flex items-center gap-1 text-[11px]" style={{ color: C.green }}><CheckCircle2 size={12} />{t("All applicable checks passed")}</span>
+        ) : (
+          <div className="flex flex-wrap gap-1">
+            {p.failing.map(f => (
+              <span key={f} className="text-[10px] px-1.5 py-0.5 rounded" style={{ background: C.redLight, color: C.red }}>{checkLabel(f, summary)}</span>
+            ))}
+          </div>
+        )}
+      </Td>
+      <Td right mono>{p.rating.count ? `${p.rating.average?.toFixed(2)} (${num(p.rating.count)})` : "—"}</Td>
+      <Td right mono>{p.cancellation_rate === null ? "—" : `${p.cancellation_rate}% (${num(p.closed_bookings)})`}</Td>
+    </tr>
   );
 }

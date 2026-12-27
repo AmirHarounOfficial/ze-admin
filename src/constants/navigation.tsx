@@ -1,10 +1,10 @@
 import React from "react";
 import {
-  LayoutDashboard, Map, Navigation, Users, Building2, ShieldCheck, UserCog, HardHat, Bike,
+  BadgeCheck, BellRing, FolderTree, LayoutGrid, TicketPercent,
+  Receipt, Laptop, LayoutDashboard, Map, Navigation, Users, Building2, ShieldCheck, UserCog, HardHat, Bike,
   Home, Wrench, Car, UtensilsCrossed, Pizza, Package, Truck, CreditCard, Wallet, Calculator,
   Megaphone, FileBarChart2, Ticket, MessageSquare, Star, FileText, Globe, User, Calendar,
-  Banknote, Layers, Database, Settings, KeyRound, Plug, ScrollText, Users2, ShieldAlert,
-  Award, Clock
+  Layers, Settings, KeyRound, Plug, ScrollText, Users2, ShieldAlert,
 } from "lucide-react";
 import { Page, NavItem } from "@/types";
 
@@ -22,7 +22,7 @@ export const PAGE_TITLES: Record<Page, string> = {
   transactions: "Transaction Ledger", payouts: "Payouts & Withdrawals",
   commissions: "Commission Settings", marketers: "Promoters & Marketers",
   reports: "Financial Reports",
-  "financial-treasury": "Treasury Command & Settlement Hub",
+  "financial-treasury": "Treasury",
   "financial-affiliates": "Affiliate & Commission Engine",
   support: "Support Tickets", chat: "Unified Chat Logs",
   "support-command": "Support Desk Command Center",
@@ -32,13 +32,10 @@ export const PAGE_TITLES: Record<Page, string> = {
   permissions: "Access Control (Spatie)", integrations: "System Integrations",
   audit: "Audit Logs Ledger", "system-security": "Security Command Center & Threat Audit",
   "hrm-employees": "Employees", "hrm-departments": "Departments",
-  "hrm-leaves": "Leave Requests", "hrm-payroll": "Payroll",
-  "hrm-performance": "Performance Evaluation & OKR Scoreboard",
-  "hrm-attendance": "Attendance & Shift Roster Control",
-  "erp-dashboard": "ERP Dashboard",
-  "erp-budget": "Budget & Finance", "erp-vendors": "Vendors", "erp-assets": "Assets",
-  "erp-procurement": "Procurement & Vendor Ledger",
-  "erp-lifecycle": "Asset Depreciation & Lifecycle",
+  "hrm-leaves": "Leave Requests", "hrm-settings": "Leave settings",
+  "erp-expenses": "Expenses", "erp-suppliers": "Suppliers", "erp-equipment": "Equipment",
+  "catalogue-modules": "Modules", "catalogue-categories": "Categories", "catalogue-services": "Services", "catalogue-plans": "Provider plans",
+  coupons: "Coupons", "push-campaigns": "Push campaigns",
   "my-profile": "My Profile", "account-security": "Account Security",
 };
 
@@ -86,15 +83,16 @@ export const PAGE_URLS: Record<Page, string> = {
   "hrm-employees":      "/hrm/employees",
   "hrm-departments":    "/hrm/departments",
   "hrm-leaves":         "/hrm/leaves",
-  "hrm-payroll":        "/hrm/payroll",
-  "hrm-performance":    "/hrm/performance",
-  "hrm-attendance":     "/hrm/attendance",
-  "erp-dashboard":      "/erp/dashboard",
-  "erp-budget":         "/erp/budget",
-  "erp-vendors":        "/erp/vendors",
-  "erp-assets":         "/erp/assets",
-  "erp-procurement":    "/erp/procurement",
-  "erp-lifecycle":      "/erp/lifecycle",
+  "hrm-settings":       "/hrm/settings",
+  "erp-expenses":       "/erp/expenses",
+  "erp-suppliers":      "/erp/suppliers",
+  "erp-equipment":      "/erp/equipment",
+  "catalogue-modules":    "/catalogue/modules",
+  "catalogue-categories": "/catalogue/categories",
+  "catalogue-services":   "/catalogue/services",
+  "catalogue-plans":      "/catalogue/plans",
+  coupons:                "/marketing/coupons",
+  "push-campaigns":       "/marketing/campaigns",
   "my-profile":         "/account/profile",
   "account-security":   "/account/security",
 };
@@ -106,6 +104,7 @@ export const URL_TO_PAGE = Object.fromEntries(
 export function getPageFromPathname(pathname: string): Page {
   if (URL_TO_PAGE[pathname]) return URL_TO_PAGE[pathname];
   if (pathname.startsWith("/customers/")) return "customers";
+  if (/^\/bookings\/(services|property|food|parcel|restaurant)\//.test(pathname)) return "bookings-command";
   if (pathname.startsWith("/providers/queue/")) return "providers-queue";
   if (pathname.startsWith("/providers/registry/")) return "providers-registry";
   if (pathname.startsWith("/providers/workforce")) return "providers-workforce";
@@ -131,14 +130,9 @@ export function getPageFromPathname(pathname: string): Page {
   if (pathname.startsWith("/support/feedback")) return "support-feedback";
   if (pathname.startsWith("/system/security")) return "system-security";
   if (pathname.startsWith("/hrm/employees/")) return "hrm-employees";
-  if (pathname.startsWith("/hrm/performance")) return "hrm-performance";
-  if (pathname.startsWith("/hrm/attendance")) return "hrm-attendance";
-  if (pathname.startsWith("/erp/procurement")) return "erp-procurement";
-  if (pathname.startsWith("/erp/lifecycle")) return "erp-lifecycle";
+  if (pathname.startsWith("/erp/expenses/")) return "erp-expenses";
   return URL_TO_PAGE[pathname] ?? "overview";
 }
-
-export const leaveRequestsBadge = 2;
 
 export const NAV_GROUPS: { group: string; items: NavItem[] }[] = [
   {
@@ -147,7 +141,7 @@ export const NAV_GROUPS: { group: string; items: NavItem[] }[] = [
       { label: "Live Executive Board", icon: <LayoutDashboard size={15} />, page: "overview" },
       { label: "Operations Map",        icon: <Map size={15} />,             page: "map" },
       { label: "Live Map",              icon: <Navigation size={15} />,      page: "live-map" },
-      { label: "Incident War Room",     icon: <ShieldAlert size={15} />,     page: "incidents", badge: 3 },
+      { label: "Incident War Room",     icon: <ShieldAlert size={15} />,     page: "incidents" },
     ],
   },
   {
@@ -157,7 +151,7 @@ export const NAV_GROUPS: { group: string; items: NavItem[] }[] = [
       {
         label: "Providers Center", icon: <Building2 size={15} />,
         children: [
-          { label: "Verification Queue", icon: <ShieldCheck size={14} />, page: "providers-queue",    badge: 3 },
+          { label: "Verification Queue", icon: <ShieldCheck size={14} />, page: "providers-queue" },
           { label: "Merchant Registry",  icon: <Building2 size={14} />,   page: "providers-registry" },
           { label: "Workforce Roster",   icon: <Users2 size={14} />,     page: "providers-workforce" },
           { label: "Compliance Scoreboard", icon: <ShieldCheck size={14} />, page: "providers-compliance" },
@@ -182,15 +176,15 @@ export const NAV_GROUPS: { group: string; items: NavItem[] }[] = [
       { label: "Restaurant Booking", icon: <UtensilsCrossed size={15} />, page: "restaurant" },
       { label: "Food Delivery",      icon: <Pizza size={15} />,           page: "food-delivery" },
       { label: "Parcel Delivery",    icon: <Package size={15} />,         page: "parcel-delivery" },
-      { label: "Roadside & Assist",  icon: <Truck size={15} />,           page: "roadside", badge: 2 },
+      { label: "Roadside & Assist",  icon: <Truck size={15} />,           page: "roadside" },
     ],
   },
   {
     group: "Financial",
     items: [
-      { label: "Treasury Command Hub",   icon: <Wallet size={15} />,        page: "financial-treasury" },
+      { label: "Treasury",               icon: <Wallet size={15} />,        page: "financial-treasury" },
       { label: "Transaction Ledger",    icon: <CreditCard size={15} />,    page: "transactions" },
-      { label: "Payouts & Withdrawals", icon: <Wallet size={15} />,        page: "payouts",      badge: 4 },
+      { label: "Payouts & Withdrawals", icon: <Wallet size={15} />,        page: "payouts" },
       { label: "Commission Settings",   icon: <Calculator size={15} />,    page: "commissions" },
       { label: "Affiliate Engine",      icon: <Megaphone size={15} />,     page: "financial-affiliates" },
       { label: "Promoters & Marketers", icon: <Megaphone size={15} />,     page: "marketers" },
@@ -198,11 +192,22 @@ export const NAV_GROUPS: { group: string; items: NavItem[] }[] = [
     ],
   },
   {
+    group: "Catalogue & Marketing",
+    items: [
+      { label: "Modules",        icon: <LayoutGrid size={15} />,  page: "catalogue-modules" },
+      { label: "Categories",     icon: <FolderTree size={15} />,  page: "catalogue-categories" },
+      { label: "Services",       icon: <Wrench size={15} />,      page: "catalogue-services" },
+      { label: "Provider plans", icon: <BadgeCheck size={15} />,  page: "catalogue-plans" },
+      { label: "Coupons",        icon: <TicketPercent size={15} />, page: "coupons" },
+      { label: "Push campaigns", icon: <BellRing size={15} />,    page: "push-campaigns" },
+    ],
+  },
+  {
     group: "Support & CMS",
     items: [
       { label: "Desk Command Center", icon: <Ticket size={15} />,        page: "support-command" },
       { label: "Feedback & NPS",      icon: <Star size={15} />,          page: "support-feedback" },
-      { label: "Support Tickets",     icon: <Ticket size={15} />,        page: "support",       badge: 7 },
+      { label: "Support Tickets",     icon: <Ticket size={15} />,        page: "support" },
       { label: "Unified Chat Logs",   icon: <MessageSquare size={15} />, page: "chat" },
       { label: "Reviews & Ratings",   icon: <Star size={15} />,          page: "reviews" },
       { label: "Banners & Offers",    icon: <FileText size={15} />,      page: "banners" },
@@ -217,10 +222,8 @@ export const NAV_GROUPS: { group: string; items: NavItem[] }[] = [
         children: [
           { label: "Employees",        icon: <User size={14} />,         page: "hrm-employees"   },
           { label: "Departments",      icon: <Building2 size={14} />,    page: "hrm-departments" },
-          { label: "Leave Requests",   icon: <Calendar size={14} />,     page: "hrm-leaves",     badge: leaveRequestsBadge },
-          { label: "Payroll",          icon: <Banknote size={14} />,     page: "hrm-payroll"     },
-          { label: "Performance & OKRs", icon: <Award size={14} />,      page: "hrm-performance" },
-          { label: "Attendance & Shifts", icon: <Clock size={14} />,     page: "hrm-attendance" },
+          { label: "Leave Requests",   icon: <Calendar size={14} />,     page: "hrm-leaves" },
+          { label: "Leave settings",   icon: <Settings size={14} />,     page: "hrm-settings" },
         ],
       },
     ],
@@ -231,12 +234,9 @@ export const NAV_GROUPS: { group: string; items: NavItem[] }[] = [
       {
         label: "Enterprise Resource", icon: <Layers size={15} />,
         children: [
-          { label: "ERP Dashboard",    icon: <LayoutDashboard size={14} />, page: "erp-dashboard" },
-          { label: "Budget & Finance", icon: <Calculator size={14} />,      page: "erp-budget"    },
-          { label: "Vendors",          icon: <Building2 size={14} />,       page: "erp-vendors"   },
-          { label: "Assets",           icon: <Database size={14} />,        page: "erp-assets"    },
-          { label: "Procurement & POs", icon: <FileText size={14} />,       page: "erp-procurement" },
-          { label: "Asset Lifecycle",  icon: <Database size={14} />,        page: "erp-lifecycle" },
+          { label: "Expenses", icon: <Receipt size={14} />, page: "erp-expenses" },
+          { label: "Suppliers", icon: <Building2 size={14} />, page: "erp-suppliers" },
+          { label: "Equipment", icon: <Laptop size={14} />, page: "erp-equipment" },
         ],
       },
     ],

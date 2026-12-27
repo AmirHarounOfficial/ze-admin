@@ -3,12 +3,11 @@ import { useLocation } from "react-router";
 import { Menu, ChevronRight, Search, Globe, Sun, Moon, Bell } from "lucide-react";
 import { C } from "@/theme";
 import { t } from "@/i18n";
-import { NOTIF_DATA } from "@/mock/mockData";
 import { Page } from "@/types";
 import { PAGE_TITLES, getPageFromPathname } from "@/constants/navigation";
 import { getSubDashboardForPath } from "@/constants/subDashboards";
 import { DashboardSelector } from "./DashboardSelector";
-import { NotificationsDropdown } from "./NotificationsDropdown";
+import { NotificationsDropdown, useAttentionCount } from "./NotificationsDropdown";
 import { UserAvatarButton } from "./UserAvatarButton";
 
 export function Topbar({ onToggle, onToggleDark, onToggleLang, dark, lang }: {
@@ -18,7 +17,7 @@ export function Topbar({ onToggle, onToggleDark, onToggleLang, dark, lang }: {
   const page: Page = getPageFromPathname(pathname);
   const subDashboard = getSubDashboardForPath(pathname);
   const [showNotifs, setShowNotifs] = useState(false);
-  const unread = NOTIF_DATA.filter(n => n.unread).length;
+  const unread = useAttentionCount();
   return (
     <div className="flex items-center gap-3 px-4 sm:px-5 h-14 border-b shrink-0" style={{ background: C.card, borderColor: C.border }}>
       <button onClick={onToggle} className="rounded-lg p-1.5 transition-colors" style={{ background: "transparent" }}
@@ -65,7 +64,7 @@ export function Topbar({ onToggle, onToggleDark, onToggleLang, dark, lang }: {
         <button onClick={onToggleDark}
           className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border text-xs font-medium transition-colors"
           style={{ borderColor: C.border, background: dark ? "#30363d" : C.card, color: dark ? "#e6edf3" : C.textSecondary }}
-          title={dark ? "Switch to light mode" : "Switch to dark mode"}>
+          title={t(dark ? "Switch to light mode" : "Switch to dark mode")}>
           {dark
             ? <Sun size={14} color="#f59e0b" />
             : <Moon size={14} color={C.textSecondary} />}

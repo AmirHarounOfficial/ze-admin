@@ -1,134 +1,163 @@
+// Restaurants and table reservations: registry with floor capacity, reservation and order
+// counts and ratings, the reservation pipeline, and the reservations list. Read-only: the old
+// admin panel has no restaurant or reservation actions (restaurants manage them in the provider app).
 import React, { useState } from "react";
 import { useNavigate } from "react-router";
-import { UtensilsCrossed, Calendar, AlertTriangle, Star, CheckCircle2, Clock, Users2, Filter, Download, MoreHorizontal } from "lucide-react";
+import { keepPreviousData, useQuery } from "@tanstack/react-query";
+import { CalendarClock, LayoutGrid, Star, UtensilsCrossed } from "lucide-react";
 import { C } from "@/theme";
 import { t } from "@/i18n";
-import {
-  KPICard, Tabs, SearchBar, IconBtn, TableWrapper, Th, Td, StatusBadge, Pagination, OutlineBtn
-} from "@/components/ui/CommonUI";
+import { KPICard, SearchBar, SkeletonRow, Stat, StatusBadge, TableWrapper, Td, Th } from "@/components/ui/CommonUI";
+import { EmptyRow, ErrorBlock, LoadingBlock, Pager } from "@/components/ui/DataStates";
+import { CountTabs, FilterSelect, RefreshButton } from "@/components/ui/Toolbar";
+import { StatusPipeline } from "@/components/service-modules/Panels";
+import { ReservationsTable } from "@/components/restaurant/ReservationsTable";
+import { restaurantsApi } from "@/api/endpoints";
+import { useDebounced } from "@/api/useDebounced";
+import { localized, money, num } from "@/api/format";
+import type { RestaurantStatus } from "@/api/types";
 
-const restaurantProviders = [
-  { id: "RS-101", name: "Le Grill",        provider: "M-0406", city: "Zamalek",     tables: 42, resvsToday: 38, avgWait: "12 min", rating: 4.7, slaOk: true,  status: "active"    },
-  { id: "RS-102", name: "Burger Hub",      provider: "M-0409", city: "Heliopolis",  tables: 28, resvsToday: 21, avgWait: "6 min",  rating: 4.5, slaOk: true,  status: "active"    },
-  { id: "RS-103", name: "Lotus Garden",    provider: "M-0422", city: "Maadi",       tables: 60, resvsToday: 55, avgWait: "31 min", rating: 3.9, slaOk: false, status: "active"    },
-  { id: "RS-104", name: "Nile Brasserie",  provider: "M-0423", city: "Corniche",    tables: 80, resvsToday: 72, avgWait: "19 min", rating: 4.6, slaOk: true,  status: "active"    },
-  { id: "RS-105", name: "Spice Route",     provider: "M-0424", city: "New Cairo",   tables: 35, resvsToday: 11, avgWait: "4 min",  rating: 4.2, slaOk: true,  status: "active"    },
-  { id: "RS-106", name: "The Rooftop",     provider: "M-0425", city: "Downtown",    tables: 50, resvsToday: 0,  avgWait: "—",     rating: 4.8, slaOk: true,  status: "suspended" },
-];
+type Tab = "Restaurants" | "Reservations" | "Pipeline";
+type Sort = "newest" | "name" | "reservations" | "orders";
 
-const liveReservations = [
-  { id: "RES-8801", restaurant: "Le Grill",       guest: "Sara Mohamed",  party: 4, time: "8:00 PM", table: "T-14", status: "completed"  },
-  { id: "RES-8800", restaurant: "Lotus Garden",    guest: "Ahmed Khaled",  party: 2, time: "8:15 PM", table: "T-07", status: "in-progress" },
-  { id: "RES-8799", restaurant: "Nile Brasserie",  guest: "Nour Ali",      party: 6, time: "8:30 PM", table: "T-32", status: "in-progress" },
-  { id: "RES-8798", restaurant: "Burger Hub",      guest: "Omar Saad",     party: 3, time: "9:00 PM", table: "T-03", status: "pending"     },
-  { id: "RES-8797", restaurant: "Spice Route",     guest: "Layla Hassan",  party: 5, time: "9:30 PM", table: "T-18", status: "pending"     },
-];
-
-const slaViolators = restaurantProviders.filter(r => !r.slaOk);
-
-export function RestaurantPage({ onToast }: { onToast?: (m: string) => void }) {
+export function RestaurantPage() {
   const navigate = useNavigate();
-  const [tab, setTab] = useState("All Restaurants");
-  const notify = (msg: string) => onToast ? onToast(msg) : null;
+  const [tab, setTab] = useState<Tab>("Restaurants");
+  const stats = useQuery({ queryKey: ["restaurants", "stats"], queryFn: restaurantsApi.stats });
+  const s = stats.data;
 
   return (
-    <div className="space-y-4">
-      <div className="grid grid-cols-4 gap-4">
-        <KPICard title={t("Partner Restaurants")} value={String(restaurantProviders.length)} sub={t("Active dining partners")} trend="+2"    trendUp icon={<UtensilsCrossed size={15} />} accent={C.gold}    />
-        <KPICard title={t("Reservations Today")}  value="197"                                 sub={t("Bookings placed today")}  trend="+12%" trendUp icon={<Calendar size={15} />}        accent={C.green}   />
-        <KPICard title={t("Avg Seating Wait")}    value="14.4 min"                            sub={t("Across all partners")}    trend="-1.2" trendUp icon={<Clock size={15} />}           accent={C.blue}    />
-        <KPICard title={t("SLA Breaches")}        value={String(slaViolators.length)}        sub={t("Exceeding wait target")}  trend="+1"   trendUp={false} icon={<AlertTriangle size={15} />} accent={C.red}  />
-      </div>
-
-      <div className="flex items-center justify-between">
-        <Tabs tabs={["All Restaurants", "Live Reservations", "SLA Monitoring"]} active={tab} onChange={setTab} />
-        <div className="flex gap-2">
-          <SearchBar placeholder={t("Search restaurant, city…")} />
-          <IconBtn icon={<Filter size={12} />} label={t("Filter")} />
-          <IconBtn icon={<Download size={12} />} label={t("Export")} />
-        </div>
-      </div>
-
-      {tab === "All Restaurants" && (
+    <div className="space-y-6">
+      {stats.isPending ? <LoadingBlock label="Loading metrics…" height={130} /> : stats.isError ? (
+        <ErrorBlock error={stats.error} onRetry={() => stats.refetch()} />
+      ) : s && (
         <>
-          <TableWrapper>
-            <thead>
-              <tr>
-                <Th>{t("ID")}</Th><Th>{t("Restaurant")}</Th><Th>{t("City")}</Th><Th>{t("Capacity")}</Th>
-                <Th>{t("Reservations Today")}</Th><Th>{t("Avg Wait")}</Th><Th>{t("Rating")}</Th><Th>{t("SLA Status")}</Th><Th>{t("Status")}</Th><Th>{t("Actions")}</Th>
-              </tr>
-            </thead>
-            <tbody>
-              {restaurantProviders.map(r => (
-                <tr key={r.id} className="hover:bg-slate-50/60 transition-colors">
-                  <Td mono>{r.id}</Td>
-                  <Td><span className="font-medium">{r.name}</span></Td>
-                  <Td><span className="text-xs" style={{ color: C.textSecondary }}>{r.city}</span></Td>
-                  <Td>{r.tables} tables</Td>
-                  <Td mono>{r.resvsToday}</Td>
-                  <Td mono><span style={{ color: r.slaOk ? C.textPrimary : C.red }}>{r.avgWait}</span></Td>
-                  <Td><div className="flex items-center gap-1"><Star size={11} fill={C.orange} color={C.orange} /><span className="text-xs font-medium">{r.rating}</span></div></Td>
-                  <Td>
-                    {r.slaOk
-                      ? <span className="text-xs font-medium px-2 py-0.5 rounded-full" style={{ background: C.greenLight, color: C.greenText }}>✓ SLA Met</span>
-                      : <span className="text-xs font-medium px-2 py-0.5 rounded-full" style={{ background: C.redLight, color: C.red }}>✗ Wait &gt; 20m</span>}
-                  </Td>
-                  <Td><StatusBadge status={r.status} /></Td>
-                  <Td><button className="p-1 rounded hover:bg-gray-100" onClick={() => navigate(`/operations/restaurant/${r.id}`)}><MoreHorizontal size={13} color={C.textSecondary} /></button></Td>
-                </tr>
-              ))}
-            </tbody>
-          </TableWrapper>
-          <Pagination total="38 partner restaurants" showing="1–6" />
+          <div className="grid grid-cols-2 xl:grid-cols-4 gap-3.5">
+            <KPICard title={t("Restaurants")} value={num(s.restaurants.total)}
+              sub={`${num(s.restaurants.active)} ${t("active")} · ${num(s.restaurants.taking_reservations)} ${t("taking reservations")}`}
+              icon={<UtensilsCrossed size={15} />} accent={C.gold} />
+            <KPICard title={t("Upcoming reservations")} value={num(s.reservations.upcoming)}
+              sub={`${num(s.reservations.today)} ${t("today")} · ${num(s.reservations.guests_upcoming)} ${t("guests expected")}`}
+              icon={<CalendarClock size={15} />} accent={C.green} />
+            <KPICard title={t("Seating capacity")} value={`${num(s.floor.seats)} ${t("seats")}`}
+              sub={`${num(s.floor.tables)} ${t("tables")} · ${num(s.floor.halls)} ${t("halls")}`}
+              icon={<LayoutGrid size={15} />} accent={C.blueMid} />
+            <KPICard title={t("Average rating")} value={s.rating.average === null ? "—" : s.rating.average.toFixed(2)}
+              sub={`${num(s.rating.count)} ${t("ratings (orders and reservations)")}`} icon={<Star size={15} />} accent={C.orange} />
+          </div>
+          <div className="grid grid-cols-2 xl:grid-cols-5 gap-3.5">
+            <Stat label={t("Reservations (all time)")} value={num(s.reservations.total)} />
+            <Stat label={t("Open reservations past their date")} value={num(s.reservations.overdue_open)} color={s.reservations.overdue_open > 0 ? C.orange : undefined} />
+            <Stat label={t("Deposits paid")} value={`${num(s.reservations.deposits_paid.count)} · ${money(s.reservations.deposits_paid.amount, s.currency)}`} />
+            <Stat label={t("Waitlist now")} value={num(s.waitlist_now)} />
+            <Stat label={t("Tables in use now")} value={num(s.dining_now)} />
+          </div>
         </>
       )}
 
-      {tab === "Live Reservations" && (
+      <div className="flex items-center justify-between gap-3 flex-wrap">
+        <CountTabs value={tab} onChange={setTab} tabs={[
+          { key: "Restaurants", label: "Restaurants", count: s?.restaurants.total ?? null },
+          { key: "Reservations", label: "Reservations", count: s?.reservations.total ?? null },
+          { key: "Pipeline", label: "Pipeline" },
+        ]} />
+        {tab === "Pipeline" && <RefreshButton busy={stats.isFetching} onClick={() => stats.refetch()} />}
+      </div>
+
+      {tab === "Restaurants" && <RestaurantsList />}
+      {tab === "Reservations" && (
+        <ReservationsTable restaurants={s?.options} onOpen={r => navigate(`/bookings/restaurant/${r.id}`)} />
+      )}
+      {tab === "Pipeline" && s && (
+        <StatusPipeline title="Reservation pipeline" subtitle="All reservations, by current status" pipeline={s.pipeline}
+          totals={{ active: s.reservations.open, completed: s.reservations.completed, cancelled: s.reservations.cancelled }}
+          cancellationRate={s.reservations.cancellation_rate} emptyLabel="No reservations yet." />
+      )}
+    </div>
+  );
+}
+
+function RestaurantsList() {
+  const navigate = useNavigate();
+  const [status, setStatus] = useState<RestaurantStatus | "all">("all");
+  const [sort, setSort] = useState<Sort>("newest");
+  const [search, setSearch] = useState("");
+  const [page, setPage] = useState(1);
+  const debounced = useDebounced(search);
+  const params = { status: status === "all" ? undefined : status, sort, search: debounced.trim() || undefined, page, per_page: 20 };
+  const list = useQuery({ queryKey: ["restaurants", "list", params], queryFn: () => restaurantsApi.list(params), placeholderData: keepPreviousData });
+  const cols = 8;
+
+  return (
+    <div className="space-y-3">
+      <div className="flex items-center gap-3 flex-wrap">
+        <FilterSelect label="Status" value={status} onChange={v => { setStatus(v); setPage(1); }} options={[
+          { value: "all", label: "All statuses" }, { value: "active", label: "Active" },
+          { value: "busy", label: "Busy" }, { value: "maintenance", label: "Maintenance" },
+        ]} />
+        <FilterSelect label="Sort" value={sort} onChange={v => { setSort(v); setPage(1); }} options={[
+          { value: "newest", label: "Newest first" }, { value: "name", label: "Name" },
+          { value: "reservations", label: "Most reservations" }, { value: "orders", label: "Most orders" },
+        ]} />
+        <SearchBar placeholder={t("Search by name, branch, city, phone or provider…")} value={search} onChange={v => { setSearch(v); setPage(1); }} />
+        <RefreshButton busy={list.isFetching} onClick={() => list.refetch()} />
+      </div>
+      {list.isError ? <ErrorBlock error={list.error} onRetry={() => list.refetch()} /> : (
         <TableWrapper>
-          <thead><tr><Th>{t("Reservation ID")}</Th><Th>{t("Restaurant")}</Th><Th>{t("Guest")}</Th><Th>{t("Party Size")}</Th><Th>{t("Time Slot")}</Th><Th>{t("Table")}</Th><Th>{t("Status")}</Th><Th>{t("Actions")}</Th></tr></thead>
-          <tbody>
-            {liveReservations.map(rv => (
-              <tr key={rv.id} className="hover:bg-slate-50/60 transition-colors">
-                <Td mono>{rv.id}</Td><Td><span className="font-medium">{rv.restaurant}</span></Td>
-                <Td>{rv.guest}</Td>
-                <Td><div className="flex items-center gap-1 text-xs"><Users2 size={11} color={C.textSecondary} />{rv.party} guests</div></Td>
-                <Td>{rv.time}</Td><Td mono>{rv.table}</Td>
-                <Td><StatusBadge status={rv.status} /></Td>
-                <Td>
-                  {rv.status === "pending" && <OutlineBtn small onClick={() => notify("Reservation confirmed.")}>{t("Confirm")}</OutlineBtn>}
-                </Td>
-              </tr>
-            ))}
+          <thead>
+            <tr>
+              <Th>{t("Restaurant")}</Th><Th>{t("Provider")}</Th><Th>{t("City")}</Th><Th>{t("Halls / tables")}</Th>
+              <Th>{t("Reservations")}</Th><Th>{t("Delivery orders")}</Th><Th>{t("Rating")}</Th><Th>{t("Status")}</Th>
+            </tr>
+          </thead>
+          <tbody style={{ opacity: list.isPlaceholderData ? 0.6 : 1 }}>
+            {list.isPending ? Array.from({ length: 4 }).map((_, i) => <SkeletonRow key={i} cols={cols} />)
+              : list.data.data.length === 0 ? <EmptyRow cols={cols} label="No restaurants match these filters." />
+              : list.data.data.map(r => (
+                <tr key={r.id} onClick={() => navigate(`/operations/restaurant/providers/${r.id}`)} className="hover:bg-slate-500/5 transition-colors cursor-pointer">
+                  <Td>
+                    <div className="flex items-center gap-2">
+                      {r.image_url
+                        ? <img src={r.image_url} alt="" className="w-8 h-8 rounded-lg object-cover shrink-0" />
+                        : <span className="w-8 h-8 rounded-lg flex items-center justify-center shrink-0" style={{ background: C.bg }}><UtensilsCrossed size={13} color={C.textMuted} /></span>}
+                      <div className="min-w-0">
+                        <span className="block font-medium max-w-[240px] truncate" dir="auto">{localized(r.name) === "—" ? `#${r.id}` : localized(r.name)}</span>
+                        <span className="block text-xs" style={{ color: C.textMuted }} dir="auto">
+                          {[r.branch ? localized(r.branch) : null, r.type ? localized(r.type.name) : null].filter(Boolean).join(" · ") || `#${r.id}`}
+                        </span>
+                      </div>
+                    </div>
+                  </Td>
+                  <Td><span dir="auto">{r.provider?.name ?? "—"}</span></Td>
+                  <Td><span className="text-xs" style={{ color: C.textSecondary }}>{[r.area, r.city].filter(Boolean).join(", ") || "—"}</span></Td>
+                  <Td>
+                    <span className="font-mono">{num(r.floor.halls)} / {num(r.floor.tables)}</span>
+                    <span className="block text-xs" style={{ color: C.textMuted }}>{num(r.floor.seats)} {t("seats")}</span>
+                  </Td>
+                  <Td>
+                    <span className="font-mono">{num(r.reservations.total)}</span>
+                    <span className="block text-xs" style={{ color: C.textMuted }}>{num(r.reservations.upcoming)} {t("upcoming")}</span>
+                  </Td>
+                  <Td>
+                    {r.is_delivery || r.orders.total > 0 ? (
+                      <>
+                        <span className="font-mono">{num(r.orders.total)}</span>
+                        <span className="block text-xs" style={{ color: C.textMuted }}>{money(r.orders.gmv, "EGP", true)} · {num(r.orders.open)} {t("open")}</span>
+                      </>
+                    ) : <span className="text-xs" style={{ color: C.textMuted }}>{t("No delivery")}</span>}
+                  </Td>
+                  <Td>
+                    {r.rating.average === null ? <span style={{ color: C.textMuted }}>—</span> : (
+                      <span className="flex items-center gap-1 text-xs"><Star size={11} fill={C.orange} color={C.orange} />{r.rating.average.toFixed(1)} ({num(r.rating.count)})</span>
+                    )}
+                  </Td>
+                  <Td><StatusBadge status={r.status} /></Td>
+                </tr>
+              ))}
           </tbody>
         </TableWrapper>
       )}
-
-      {tab === "SLA Monitoring" && (
-        <div className="space-y-3">
-          <div className="text-xs px-3 py-2 rounded-lg" style={{ background: C.redLight, color: C.red }}>{t("Partners exceeding 20 min average wait time trigger automatic SLA flags. Repeat violations reduce search placement.")}</div>
-          <div className="grid grid-cols-2 gap-4">
-            {restaurantProviders.map(r => (
-              <div key={r.id} className="rounded-xl border p-4" style={{ background: C.card, borderColor: r.slaOk ? C.border : C.red }}>
-                <div className="flex items-center justify-between mb-2">
-                  <span className="font-semibold text-sm" style={{ color: C.textPrimary }}>{r.name}</span>
-                  {r.slaOk
-                    ? <span className="text-xs px-2 py-0.5 rounded-full font-medium" style={{ background: C.greenLight, color: C.greenText }}>✓ Compliant</span>
-                    : <span className="text-xs px-2 py-0.5 rounded-full font-medium" style={{ background: C.redLight, color: C.red }}>Breach ({r.avgWait})</span>}
-                </div>
-                <div className="text-xs space-y-1 mb-3" style={{ color: C.textSecondary }}>
-                  <div>{t("Target SLA:")} ≤ 20 min wait time</div>
-                  <div>{t("Current Avg Wait:")} <span className="font-medium" style={{ color: r.slaOk ? C.textPrimary : C.red }}>{r.avgWait}</span></div>
-                  <div>{t("Reservations Today:")} {r.resvsToday}</div>
-                </div>
-                <div className="flex gap-2">
-                  <OutlineBtn small onClick={() => navigate(`/operations/restaurant/${r.id}`)}>{t("View Details")}</OutlineBtn>
-                  {!r.slaOk && <button onClick={() => notify(`Warning sent to ${r.name}.`)} className="px-2.5 py-1 rounded-lg text-xs font-medium" style={{ background: C.red, color: "#fff" }}>{t("Issue Warning")}</button>}
-                </div>
-              </div>
-            ))}
-          </div>
-        </div>
-      )}
+      {list.data && <Pager page={list.data.meta.current_page} lastPage={list.data.meta.last_page} total={list.data.meta.total} onChange={setPage} />}
     </div>
   );
 }

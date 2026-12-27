@@ -5,6 +5,9 @@ import {
 } from "lucide-react";
 import { C, _lang, setLang, applyTheme } from "@/theme";
 import { t } from "@/i18n";
+import { authApi } from "@/api/endpoints";
+import { ApiError } from "@/api/client";
+import { session } from "@/api/session";
 import { ImageWithFallback } from "@/app/components/figma/ImageWithFallback";
 import zeTimeLogo from "@/imports/ZETIME_Logo_Symbol.png";
 
@@ -17,7 +20,7 @@ export function LoginPage({
 } = {}) {
   const navigate = useNavigate();
   const [lang, setLangState] = useState<"en" | "ar">(_lang);
-  const [email, setEmail] = useState("admin@zetime.io");
+  const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [showPwd, setShowPwd] = useState(false);
   const [loading, setLoading] = useState(false);
@@ -39,18 +42,26 @@ export function LoginPage({
     if (!email.trim()) { setError("Email is required."); return; }
     if (!password) { setError("Password is required."); return; }
     setLoading(true);
-    setTimeout(() => {
-      setLoading(false);
-      try {
-        localStorage.setItem("zetime_auth", "true");
-        localStorage.setItem("zetime_user", email);
-      } catch {}
-      if (onSuccess) {
-        onSuccess(email);
-      } else {
-        navigate("/overview", { replace: true });
-      }
-    }, 1000);
+    authApi.login(email.trim(), password)
+      .then(result => {
+        if (result.requires_two_factor) {
+          session.setChallenge(result.challenge_token, email.trim());
+          navigate("/2fa", { replace: true });
+          return;
+        }
+        session.setToken(result.access_token);
+        session.setAdmin(result.admin);
+        if (onSuccess) onSuccess(email);
+        else navigate("/overview", { replace: true });
+      })
+      .catch(err => {
+        if (err instanceof ApiError && err.status === 429) {
+          setError(t("Too many sign-in attempts. Wait a minute and try again."));
+        } else {
+          setError(err instanceof ApiError ? t(err.message) : t("Something went wrong"));
+        }
+      })
+      .finally(() => setLoading(false));
   }
 
   const inputCls = "w-full px-4 py-2.5 rounded-xl border text-sm outline-none transition-all";

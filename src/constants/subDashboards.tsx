@@ -1,10 +1,10 @@
 import React from "react";
 import {
-  LayoutDashboard, Map, Navigation, Users, Building2, ShieldCheck, UserCog, HardHat, Bike,
+  BadgeCheck, BellRing, FolderTree, LayoutGrid, TicketPercent, Receipt, Laptop, LayoutDashboard, Map, Navigation, Users, Building2, ShieldCheck, UserCog, HardHat, Bike,
   Home, Wrench, Car, UtensilsCrossed, Pizza, Package, Truck, CreditCard, Wallet, Calculator,
   Megaphone, FileBarChart2, Ticket, MessageSquare, Star, FileText, User, Calendar,
-  Banknote, Layers, Database, Settings, KeyRound, Plug, ScrollText, Users2,
-  CalendarCheck2, Briefcase, LifeBuoy, Shield, ShieldAlert, BarChart3, Gauge, Award, Clock
+  Layers, Settings, KeyRound, Plug, ScrollText, Users2,
+  CalendarCheck2, Briefcase, LifeBuoy, Shield, ShieldAlert, BarChart3, Gauge, Award
 } from "lucide-react";
 import { Page, NavItem } from "@/types";
 import { PAGE_TITLES, PAGE_URLS } from "@/constants/navigation";
@@ -16,6 +16,7 @@ export type SubDashboardId =
   | "finance"
   | "employees"
   | "erp"
+  | "catalogue"
   | "support"
   | "system";
 
@@ -34,7 +35,6 @@ export interface SubDashboardConfig {
   bgColor: string;
   defaultPage: Page;
   defaultUrl: string;
-  badge?: number | string;
   groups: NavGroup[];
 }
 
@@ -56,7 +56,7 @@ export const SUB_DASHBOARDS: SubDashboardConfig[] = [
           { label: "Live Executive Board", icon: <LayoutDashboard size={15} />, page: "overview" },
           { label: "Operations Map",        icon: <Map size={15} />,             page: "map" },
           { label: "Live Map",              icon: <Navigation size={15} />,      page: "live-map" },
-          { label: "Incident War Room",     icon: <ShieldAlert size={15} />,     page: "incidents", badge: 3 },
+          { label: "Incident War Room",     icon: <ShieldAlert size={15} />,     page: "incidents" },
         ],
       },
     ],
@@ -71,7 +71,6 @@ export const SUB_DASHBOARDS: SubDashboardConfig[] = [
     bgColor: "rgba(219, 140, 0, 0.12)",
     defaultPage: "bookings-command",
     defaultUrl: "/bookings/command-center",
-    badge: 2,
     groups: [
       {
         group: "Operations Hub",
@@ -92,7 +91,7 @@ export const SUB_DASHBOARDS: SubDashboardConfig[] = [
         items: [
           { label: "Home Services",     icon: <Wrench size={15} />,          page: "home-services" },
           { label: "Car Services",      icon: <Car size={15} />,             page: "car-services" },
-          { label: "Roadside & Assist", icon: <Truck size={15} />,           page: "roadside", badge: 2 },
+          { label: "Roadside & Assist", icon: <Truck size={15} />,           page: "roadside" },
         ],
       },
       {
@@ -114,7 +113,6 @@ export const SUB_DASHBOARDS: SubDashboardConfig[] = [
     bgColor: "rgba(6, 133, 77, 0.12)",
     defaultPage: "providers-queue",
     defaultUrl: "/providers/queue",
-    badge: 3,
     groups: [
       {
         group: "Partners & Merchants",
@@ -123,7 +121,7 @@ export const SUB_DASHBOARDS: SubDashboardConfig[] = [
             label: "Providers Center",
             icon: <Building2 size={15} />,
             children: [
-              { label: "Verification Queue", icon: <ShieldCheck size={14} />, page: "providers-queue", badge: 3 },
+              { label: "Verification Queue", icon: <ShieldCheck size={14} />, page: "providers-queue" },
               { label: "Merchant Registry",  icon: <Building2 size={14} />,   page: "providers-registry" },
               { label: "Workforce Roster",   icon: <Users2 size={14} />,     page: "providers-workforce" },
               { label: "Compliance Scoreboard", icon: <ShieldCheck size={14} />, page: "providers-compliance" },
@@ -158,12 +156,11 @@ export const SUB_DASHBOARDS: SubDashboardConfig[] = [
     bgColor: "rgba(222, 130, 8, 0.12)",
     defaultPage: "reports",
     defaultUrl: "/financial/reports",
-    badge: 4,
     groups: [
       {
         group: "Financial Intelligence",
         items: [
-          { label: "Treasury Command Hub",   icon: <Wallet size={15} />,        page: "financial-treasury" },
+          { label: "Treasury",               icon: <Wallet size={15} />,        page: "financial-treasury" },
           { label: "Financial Reports",     icon: <FileBarChart2 size={15} />, page: "reports" },
           { label: "Transaction Ledger",    icon: <CreditCard size={15} />,    page: "transactions" },
         ],
@@ -171,7 +168,7 @@ export const SUB_DASHBOARDS: SubDashboardConfig[] = [
       {
         group: "Disbursements & Rates",
         items: [
-          { label: "Payouts & Withdrawals", icon: <Wallet size={15} />,     page: "payouts", badge: 4 },
+          { label: "Payouts & Withdrawals", icon: <Wallet size={15} />,     page: "payouts" },
           { label: "Commission Settings",   icon: <Calculator size={15} />, page: "commissions" },
         ],
       },
@@ -188,13 +185,12 @@ export const SUB_DASHBOARDS: SubDashboardConfig[] = [
     id: "employees",
     title: "HRM & Employees",
     subtitle: "Human Capital & Departmental Operations",
-    description: "Employee directories, organizational units, leave approvals and payroll disbursements.",
+    description: "Employee directories, organizational units, leave requests and leave settings.",
     icon: <Users2 size={18} />,
     color: "#7C3AED",
     bgColor: "rgba(124, 58, 237, 0.12)",
     defaultPage: "hrm-employees",
     defaultUrl: "/hrm/employees",
-    badge: 2,
     groups: [
       {
         group: "Organization",
@@ -204,17 +200,10 @@ export const SUB_DASHBOARDS: SubDashboardConfig[] = [
         ],
       },
       {
-        group: "Leaves & Payroll",
+        group: "Leave",
         items: [
-          { label: "Leave Requests", icon: <Calendar size={15} />, page: "hrm-leaves", badge: 2 },
-          { label: "Payroll",        icon: <Banknote size={15} />, page: "hrm-payroll" },
-        ],
-      },
-      {
-        group: "Performance & Attendance",
-        items: [
-          { label: "Performance & OKRs", icon: <Award size={15} />, page: "hrm-performance" },
-          { label: "Attendance & Shifts", icon: <Clock size={15} />, page: "hrm-attendance" },
+          { label: "Leave Requests", icon: <Calendar size={15} />, page: "hrm-leaves" },
+          { label: "Leave settings", icon: <Settings size={15} />, page: "hrm-settings" },
         ],
       },
     ],
@@ -222,28 +211,49 @@ export const SUB_DASHBOARDS: SubDashboardConfig[] = [
   {
     id: "erp",
     title: "Enterprise ERP",
-    subtitle: "Resources, Assets & Procurement",
-    description: "Internal ERP dashboard, fiscal budgets, vendor relations, and company asset inventory.",
+    subtitle: "Expenses, suppliers and equipment",
+    description: "Company bills and payments, suppliers, and equipment with who has it.",
     icon: <Layers size={18} />,
     color: "#0284C7",
     bgColor: "rgba(2, 132, 199, 0.12)",
-    defaultPage: "erp-dashboard",
-    defaultUrl: "/erp/dashboard",
+    defaultPage: "erp-expenses",
+    defaultUrl: "/erp/expenses",
     groups: [
       {
-        group: "Enterprise Planning",
+        group: "Company costs",
         items: [
-          { label: "ERP Dashboard",    icon: <LayoutDashboard size={15} />, page: "erp-dashboard" },
-          { label: "Budget & Finance", icon: <Calculator size={14} />,      page: "erp-budget" },
+          { label: "Expenses", icon: <Receipt size={15} />, page: "erp-expenses" },
+          { label: "Suppliers", icon: <Building2 size={15} />, page: "erp-suppliers" },
+          { label: "Equipment", icon: <Laptop size={15} />, page: "erp-equipment" },
+        ],
+      },
+    ],
+  },
+  {
+    id: "catalogue",
+    title: "Catalogue & Marketing",
+    subtitle: "What the apps sell and promote",
+    description: "Modules, categories, services, provider plans, coupons and push campaigns.",
+    icon: <LayoutGrid size={18} />,
+    color: "#7C3AED",
+    bgColor: "rgba(124, 58, 237, 0.12)",
+    defaultPage: "catalogue-services",
+    defaultUrl: "/catalogue/services",
+    groups: [
+      {
+        group: "Catalogue",
+        items: [
+          { label: "Modules",        icon: <LayoutGrid size={15} />, page: "catalogue-modules" },
+          { label: "Categories",     icon: <FolderTree size={15} />, page: "catalogue-categories" },
+          { label: "Services",       icon: <Wrench size={15} />,     page: "catalogue-services" },
+          { label: "Provider plans", icon: <BadgeCheck size={15} />, page: "catalogue-plans" },
         ],
       },
       {
-        group: "Supply & Inventory",
+        group: "Marketing",
         items: [
-          { label: "Vendors",           icon: <Building2 size={15} />, page: "erp-vendors" },
-          { label: "Assets",            icon: <Database size={15} />,  page: "erp-assets" },
-          { label: "Procurement & POs", icon: <FileText size={15} />,  page: "erp-procurement" },
-          { label: "Asset Lifecycle",   icon: <Database size={15} />,  page: "erp-lifecycle" },
+          { label: "Coupons",        icon: <TicketPercent size={15} />, page: "coupons" },
+          { label: "Push campaigns", icon: <BellRing size={15} />,      page: "push-campaigns" },
         ],
       },
     ],
@@ -258,14 +268,13 @@ export const SUB_DASHBOARDS: SubDashboardConfig[] = [
     bgColor: "rgba(13, 148, 136, 0.12)",
     defaultPage: "support",
     defaultUrl: "/support/tickets",
-    badge: 7,
     groups: [
       {
         group: "Help Desk Command & Operations",
         items: [
           { label: "Desk Command Center", icon: <Ticket size={15} />,        page: "support-command" },
           { label: "Feedback & NPS",      icon: <Star size={15} />,          page: "support-feedback" },
-          { label: "Support Tickets",     icon: <Ticket size={15} />,        page: "support", badge: 7 },
+          { label: "Support Tickets",     icon: <Ticket size={15} />,        page: "support" },
           { label: "Unified Chat Logs",   icon: <MessageSquare size={15} />, page: "chat" },
         ],
       },
@@ -326,6 +335,10 @@ const PAGE_TO_SUB_DASHBOARD: Record<Page, SubDashboardId> = {
   overview: "overview",
   map: "overview",
   "live-map": "overview",
+  incidents: "overview",
+
+  "bookings-command": "bookings",
+  "bookings-quality": "bookings",
 
   restaurant: "bookings",
   property: "bookings",
@@ -355,16 +368,18 @@ const PAGE_TO_SUB_DASHBOARD: Record<Page, SubDashboardId> = {
   "hrm-employees": "employees",
   "hrm-departments": "employees",
   "hrm-leaves": "employees",
-  "hrm-payroll": "employees",
-  "hrm-performance": "employees",
-  "hrm-attendance": "employees",
+  "hrm-settings": "employees",
 
-  "erp-dashboard": "erp",
-  "erp-budget": "erp",
-  "erp-vendors": "erp",
-  "erp-assets": "erp",
-  "erp-procurement": "erp",
-  "erp-lifecycle": "erp",
+  "erp-expenses": "erp",
+  "erp-suppliers": "erp",
+  "erp-equipment": "erp",
+
+  "catalogue-modules": "catalogue",
+  "catalogue-categories": "catalogue",
+  "catalogue-services": "catalogue",
+  "catalogue-plans": "catalogue",
+  coupons: "catalogue",
+  "push-campaigns": "catalogue",
 
   support: "support",
   chat: "support",
@@ -398,6 +413,7 @@ export function getSubDashboardForPath(pathname: string): SubDashboardConfig {
   if (pathname.startsWith("/financial")) return getSubDashboardById("finance");
   if (pathname.startsWith("/hrm")) return getSubDashboardById("employees");
   if (pathname.startsWith("/erp")) return getSubDashboardById("erp");
+  if (pathname.startsWith("/catalogue") || pathname.startsWith("/marketing")) return getSubDashboardById("catalogue");
   if (pathname.startsWith("/support")) return getSubDashboardById("support");
   if (pathname.startsWith("/system") || pathname.startsWith("/account")) return getSubDashboardById("system");
   if (pathname.startsWith("/providers") || pathname.startsWith("/customers") || pathname.startsWith("/staff")) return getSubDashboardById("providers");

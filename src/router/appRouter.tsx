@@ -1,6 +1,7 @@
 import React from "react";
 import { createBrowserRouter, Navigate } from "react-router";
 import { RootLayout } from "@/components/layout/RootLayout";
+import { session } from "@/api/session";
 
 // Auth
 import { PreloaderScreen } from "@/pages/auth/PreloaderScreen";
@@ -63,6 +64,7 @@ import { ParcelTrackPage } from "@/pages/parcel-delivery/ParcelTrackPage";
 
 // Bookings Hub
 import { BookingsCommandCenterPage } from "@/pages/bookings/BookingsCommandCenterPage";
+import { BookingDetailPage } from "@/pages/bookings/BookingDetailPage";
 import { ServiceQualityPage } from "@/pages/bookings/ServiceQualityPage";
 
 // Finance
@@ -73,7 +75,7 @@ import { PayoutsPage } from "@/pages/finance/PayoutsPage";
 import { ReportsPage } from "@/pages/finance/ReportsPage";
 import { MarketersPage } from "@/pages/finance/MarketersPage";
 import { MarketerDetailPage } from "@/pages/finance/MarketerDetailPage";
-import { TreasuryCommandPage } from "@/pages/finance/TreasuryCommandPage";
+import { TreasuryPage } from "@/pages/finance/TreasuryPage";
 import { AffiliateEnginePage } from "@/pages/finance/AffiliateEnginePage";
 
 // Support
@@ -101,33 +103,37 @@ import { HRMEmployeesPage } from "@/pages/hrm/HRMEmployeesPage";
 import { HRMEmployeeDetailPage } from "@/pages/hrm/HRMEmployeeDetailPage";
 import { HRMDepartmentsPage } from "@/pages/hrm/HRMDepartmentsPage";
 import { HRMLeavesPage } from "@/pages/hrm/HRMLeavesPage";
-import { HRMPayrollPage } from "@/pages/hrm/HRMPayrollPage";
-import { HRMPerformancePage } from "@/pages/hrm/HRMPerformancePage";
-import { HRMAttendancePage } from "@/pages/hrm/HRMAttendancePage";
+import { HRMSettingsPage } from "@/pages/hrm/HRMSettingsPage";
+
+// Staff area: ZeTime's own employees, with their own sign-in
+import { StaffHomePage } from "@/pages/staff/StaffHomePage";
+import { StaffSetupPage } from "@/pages/staff/StaffSetupPage";
 
 // ERP
-import { ERPDashboardPage } from "@/pages/erp/ERPDashboardPage";
-import { ERPBudgetPage } from "@/pages/erp/ERPBudgetPage";
-import { ERPVendorsPage } from "@/pages/erp/ERPVendorsPage";
-import { ERPAssetsPage } from "@/pages/erp/ERPAssetsPage";
-import { ERPProcurementPage } from "@/pages/erp/ERPProcurementPage";
-import { ERPLifecyclePage } from "@/pages/erp/ERPLifecyclePage";
+import { ModulesPage } from "@/pages/catalogue/ModulesPage";
+import { CategoriesPage } from "@/pages/catalogue/CategoriesPage";
+import { ServicesPage } from "@/pages/catalogue/ServicesPage";
+import { PlansPage } from "@/pages/catalogue/PlansPage";
+import { CouponsPage } from "@/pages/marketing/CouponsPage";
+import { PushCampaignsPage } from "@/pages/marketing/PushCampaignsPage";
+import { ERPExpensesPage } from "@/pages/erp/ERPExpensesPage";
+import { ERPExpenseDetailPage } from "@/pages/erp/ERPExpenseDetailPage";
+import { ERPSuppliersPage } from "@/pages/erp/ERPSuppliersPage";
+import { ERPEquipmentPage } from "@/pages/erp/ERPEquipmentPage";
 
 // Account
 import { MyProfilePage } from "@/pages/account/MyProfilePage";
 import { AccountSecurityPage } from "@/pages/account/AccountSecurityPage";
 
 function ProtectedLayout() {
-  const isAuth = typeof window !== "undefined" && localStorage.getItem("zetime_auth") === "true";
-  if (!isAuth) {
+  if (!session.isAuthenticated()) {
     return <Navigate to="/login" replace />;
   }
   return <RootLayout />;
 }
 
 function PublicAuthRoute({ children }: { children: React.ReactNode }) {
-  const isAuth = typeof window !== "undefined" && localStorage.getItem("zetime_auth") === "true";
-  if (isAuth) {
+  if (session.isAuthenticated()) {
     return <Navigate to="/overview" replace />;
   }
   return <>{children}</>;
@@ -139,6 +145,10 @@ export const router = createBrowserRouter([
   { path: "/login", element: <PublicAuthRoute><LoginPage /></PublicAuthRoute> },
   { path: "/forgot-password", element: <ForgotPasswordPage /> },
   { path: "/2fa", element: <TwoFactorPage /> },
+
+  // Staff area: never the admin shell, admin session or admin guard
+  { path: "/staff", element: <StaffHomePage /> },
+  { path: "/staff/setup", element: <StaffSetupPage /> },
 
   // Admin shell with Sidebar & Topbar (protected)
   {
@@ -154,6 +164,7 @@ export const router = createBrowserRouter([
       // Bookings Hub
       { path: "bookings/command-center", element: <BookingsCommandCenterPage /> },
       { path: "bookings/quality", element: <ServiceQualityPage /> },
+      { path: "bookings/:vertical/:id", element: <BookingDetailPage /> },
 
       // Customers
       { path: "customers", element: <CustomersPage /> },
@@ -207,7 +218,7 @@ export const router = createBrowserRouter([
       { path: "operations/parcel-delivery/parcels/:id", element: <ParcelTrackPage /> },
 
       // Finance
-      { path: "financial/treasury", element: <TreasuryCommandPage /> },
+      { path: "financial/treasury", element: <TreasuryPage /> },
       { path: "financial/transactions", element: <TransactionsPage /> },
       { path: "financial/transactions/:id", element: <TransactionDetailPage /> },
       { path: "financial/commissions", element: <CommissionsPage /> },
@@ -240,17 +251,21 @@ export const router = createBrowserRouter([
       { path: "hrm/employees/:id", element: <HRMEmployeeDetailPage /> },
       { path: "hrm/departments", element: <HRMDepartmentsPage /> },
       { path: "hrm/leaves", element: <HRMLeavesPage /> },
-      { path: "hrm/payroll", element: <HRMPayrollPage /> },
-      { path: "hrm/performance", element: <HRMPerformancePage /> },
-      { path: "hrm/attendance", element: <HRMAttendancePage /> },
+      { path: "hrm/settings", element: <HRMSettingsPage /> },
+
+      // Catalogue & marketing
+      { path: "catalogue/modules", element: <ModulesPage /> },
+      { path: "catalogue/categories", element: <CategoriesPage /> },
+      { path: "catalogue/services", element: <ServicesPage /> },
+      { path: "catalogue/plans", element: <PlansPage /> },
+      { path: "marketing/coupons", element: <CouponsPage /> },
+      { path: "marketing/campaigns", element: <PushCampaignsPage /> },
 
       // ERP (Enterprise Resource Planning)
-      { path: "erp/dashboard", element: <ERPDashboardPage /> },
-      { path: "erp/budget", element: <ERPBudgetPage /> },
-      { path: "erp/vendors", element: <ERPVendorsPage /> },
-      { path: "erp/assets", element: <ERPAssetsPage /> },
-      { path: "erp/procurement", element: <ERPProcurementPage /> },
-      { path: "erp/lifecycle", element: <ERPLifecyclePage /> },
+      { path: "erp/expenses", element: <ERPExpensesPage /> },
+      { path: "erp/expenses/:id", element: <ERPExpenseDetailPage /> },
+      { path: "erp/suppliers", element: <ERPSuppliersPage /> },
+      { path: "erp/equipment", element: <ERPEquipmentPage /> },
 
       // Account
       { path: "account/profile", element: <MyProfilePage /> },

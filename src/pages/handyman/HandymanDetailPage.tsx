@@ -1,179 +1,177 @@
 import React, { useState } from "react";
-import { useParams, useNavigate, useOutletContext } from "react-router";
-import { Send, Edit, Lock, Package, Star, Calendar, CheckCircle2, Plus } from "lucide-react";
+import { Navigate, useNavigate, useParams } from "react-router";
+import { useQuery } from "@tanstack/react-query";
+import { CheckCircle2, DollarSign, ExternalLink, MapPin, Package, Star } from "lucide-react";
 import { C } from "@/theme";
 import { t } from "@/i18n";
-import { RootCtx } from "@/types";
-import {
-  BackBtn, Avatar, DetailHeader, OutlineBtn, PrimaryBtn, KPICard, Tabs, InfoCard, InfoRow, StatusBadge, ModuleTag, TableWrapper, Th, Td, StarRating
-} from "@/components/ui/CommonUI";
+import { Avatar, BackBtn, InfoCard, InfoRow, KPICard, ModuleTag, OutlineBtn, StatusBadge } from "@/components/ui/CommonUI";
+import { ErrorBlock, LoadingBlock } from "@/components/ui/DataStates";
+import { CountTabs } from "@/components/ui/Toolbar";
+import { ServiceBookingsTable } from "@/components/service-modules/ServiceBookingsTable";
+import { handymenApi } from "@/api/endpoints";
+import { ago, date, localized, money, num } from "@/api/format";
+import type { HandymanDetail } from "@/api/types";
 
-const handymen = [
-  { id: "H-201", name: "Khaled Samir",   specialty: ["Plumbing", "General Repair"],   cert: "Licensed Plumber",   rating: 4.9, bookings: 7,  status: "available", zone: "Cairo North"    },
-  { id: "H-202", name: "Tarek Mostafa",  specialty: ["Electrical", "AC Maintenance"],  cert: "Electrical Cert.",  rating: 4.7, bookings: 5,  status: "busy",      zone: "Giza"           },
-  { id: "H-203", name: "Samy Adel",      specialty: ["Painting", "Tiling"],            cert: "Skilled Trades",    rating: 4.6, bookings: 3,  status: "available", zone: "Cairo South"    },
-  { id: "H-204", name: "Hassan Fathy",   specialty: ["Carpentry", "Furniture Assy"],   cert: "Carpentry Cert.",   rating: 4.5, bookings: 9,  status: "offline",   zone: "Alexandria"     },
-  { id: "H-205", name: "Mahmoud Nasser", specialty: ["Deep Clean", "Upholstery"],      cert: "Cleaning Pro",      rating: 4.8, bookings: 12, status: "available", zone: "New Cairo"      },
-];
+type Tab = "Overview" | "Jobs" | "Reviews";
 
-const handymanSchedule = [
-  { day: "Monday",    jobs: ["Home Cleaning — 9:00 AM", "Plumbing Fix — 1:00 PM"] },
-  { day: "Tuesday",   jobs: ["AC Servicing — 10:30 AM"] },
-  { day: "Wednesday", jobs: ["General Repair — 9:00 AM", "Painting — 2:00 PM", "Tiling — 5:00 PM"] },
-  { day: "Thursday",  jobs: [] },
-  { day: "Friday",    jobs: ["Deep Clean — 8:00 AM"] },
-];
-
-const handymanHistory = [
-  { id: "JB-5501", service: "Home Cleaning",      customer: "Sara Mohamed",  amount: "EGP 350", date: "Jul 09", rating: 5, status: "completed" },
-  { id: "JB-5500", service: "Plumbing Repair",    customer: "Ahmed Khaled",  amount: "EGP 420", date: "Jul 07", rating: 4, status: "completed" },
-  { id: "JB-5499", service: "AC Servicing",        customer: "Nour Ali",      amount: "EGP 480", date: "Jul 05", rating: 5, status: "completed" },
-  { id: "JB-5498", service: "Furniture Assembly",  customer: "Omar Saad",     amount: "EGP 280", date: "Jul 03", rating: 3, status: "completed" },
-  { id: "JB-5497", service: "General Repair",      customer: "Layla Hassan",  amount: "EGP 190", date: "Jun 30", rating: 4, status: "completed" },
-];
+const DAYS = ["Saturday", "Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday"];
 
 export function HandymanDetailPage() {
-  const { id = "H-201" } = useParams();
+  const { id = "" } = useParams();
   const navigate = useNavigate();
-  const { showToast } = useOutletContext<RootCtx>();
-  const isNew = id === "new";
-  const h = handymen.find(x => x.id === id) ?? handymen[0];
-  const [tab, setTab] = useState("Overview");
+  const [tab, setTab] = useState<Tab>("Overview");
+  const valid = /^\d+$/.test(id);
+  const q = useQuery({ queryKey: ["handyman", id], queryFn: () => handymenApi.get(id), enabled: valid });
 
-  if (isNew) return (
-    <div className="space-y-5 max-w-2xl">
-      <div className="flex items-center gap-3">
-        <BackBtn to="/staff/handyman" />
-        <h2 className="text-base font-semibold" style={{ color: C.textPrimary }}>{t("Add New Technician")}</h2>
-      </div>
-      <div className="rounded-xl border overflow-hidden" style={{ background: C.card, borderColor: C.border }}>
-        <div className="px-5 py-4 border-b text-sm font-semibold" style={{ borderColor: C.border, color: C.textPrimary }}>{t("Staff Profile")}</div>
-        <div className="px-5 py-4 grid grid-cols-2 gap-4">
-          {[
-            { label: "Full Name",      placeholder: "e.g. Mohamed Ali" },
-            { label: "Phone",          placeholder: "+20 100 000 0000" },
-            { label: "Certification",  placeholder: "e.g. Licensed Plumber" },
-            { label: "Assigned Zone",  placeholder: "e.g. Cairo North" },
-            { label: "National ID",    placeholder: "29x…" },
-            { label: "Emergency Contact", placeholder: "+20 111 000 0000" },
-          ].map(f => (
-            <div key={f.label}>
-              <label className="text-xs font-medium block mb-1.5" style={{ color: C.textSecondary }}>{f.label}</label>
-              <input placeholder={f.placeholder} className="w-full px-3 py-2 rounded-lg border text-sm outline-none"
-                style={{ borderColor: C.border, background: C.bg, color: C.textPrimary }}
-                onFocus={e => (e.target.style.borderColor = C.gold)}
-                onBlur={e => (e.target.style.borderColor = C.border)} />
-            </div>
-          ))}
-        </div>
-        <div className="px-5 py-4 border-t" style={{ borderColor: C.border }}>
-          <div className="text-xs font-medium mb-2" style={{ color: C.textSecondary }}>{t("Specialties")}</div>
-          <div className="flex flex-wrap gap-2">
-            {["Plumbing", "Electrical", "AC Maintenance", "Carpentry", "Painting", "Tiling", "Deep Clean", "General Repair"].map(s => (
-              <button key={s} className="text-xs px-3 py-1.5 rounded-full border font-medium" style={{ borderColor: C.border, color: C.textSecondary }}>
-                {s}
-              </button>
-            ))}
-          </div>
-        </div>
-      </div>
-      <div className="flex gap-2">
-        <OutlineBtn onClick={() => navigate("/staff/handyman")}>{t("Cancel")}</OutlineBtn>
-        <PrimaryBtn onClick={() => { showToast("Technician profile created and activated."); navigate("/staff/handyman"); }}>
-          <Plus size={13} />{t("Create Technician")}</PrimaryBtn>
-      </div>
-    </div>
-  );
+  if (!valid) return <Navigate to="/staff/handyman" replace />;
+  if (q.isPending) return <LoadingBlock label="Loading handyman…" />;
+  if (q.isError) return <div className="space-y-4"><BackBtn to="/staff/handyman" /><ErrorBlock error={q.error} onRetry={() => q.refetch()} /></div>;
+
+  const h = q.data;
 
   return (
     <div className="space-y-5">
-      <div className="flex items-center gap-3">
-        <BackBtn to="/staff/handyman" />
-        <div className="flex items-center gap-3 flex-1">
-          <Avatar name={h.name} size={44} />
-          <DetailHeader title={h.name} id={id} subtitle={`${h.cert} · ${h.zone}`} badge={h.status} />
-        </div>
-        <div className="flex gap-2">
-          <OutlineBtn onClick={() => showToast("Message sent to technician.")}><Send size={13} />{t("Message")}</OutlineBtn>
-          <OutlineBtn onClick={() => showToast("Technician assignment updated.")}><Edit size={13} />{t("Edit Zone")}</OutlineBtn>
-          <PrimaryBtn danger onClick={() => showToast("Technician suspended.")}><Lock size={13} />{t("Suspend")}</PrimaryBtn>
-        </div>
-      </div>
-
-      <div className="grid grid-cols-4 gap-4">
-        <KPICard title={t("Jobs This Month")} value="24"              sub={t("Completed assignments")} trend="+4"   trendUp icon={<Package size={15} />}    accent={C.green}  />
-        <KPICard title={t("Avg Rating")}      value={String(h.rating)} sub={t("From customer reviews")} trend="+0.1" trendUp icon={<Star size={15} />}       accent={C.orange} />
-        <KPICard title={t("Jobs This Week")}  value={String(h.bookings)} sub={t("Active bookings")}    trend="+2"   trendUp icon={<Calendar size={15} />}   accent={C.blue}   />
-        <KPICard title={t("Completion Rate")} value="97.8%"           sub={t("No cancellations")}      trend="+1.2%" trendUp icon={<CheckCircle2 size={15} />} accent={C.purple} />
-      </div>
-
-      <Tabs tabs={["Overview", "Weekly Schedule", "Job History", "Violations"]} active={tab} onChange={setTab} />
-
-      {tab === "Overview" && (
-        <div className="grid grid-cols-2 gap-4">
-          <InfoCard title={t("Staff Profile")}>
-            <InfoRow label={t("Full Name")}        value={h.name} />
-            <InfoRow label={t("Staff ID")}         value={id} mono />
-            <InfoRow label={t("Certification")}    value={h.cert} />
-            <InfoRow label={t("Assigned Zone")}    value={h.zone} />
-            <InfoRow label={t("Status")}           value={<StatusBadge status={h.status} />} />
-            <InfoRow label={t("Joined Platform")}  value="Mar 15, 2023" />
-          </InfoCard>
-          <InfoCard title={t("Specialties & Equipment")}>
-            <div className="flex flex-wrap gap-2 mb-4">{h.specialty.map(s => <ModuleTag key={s} label={s} />)}</div>
-            <InfoRow label={t("Phone")}           value="+20 100 000 2211" mono />
-            <InfoRow label={t("Emergency Contact")} value="+20 111 999 8877" mono />
-            <InfoRow label={t("ID Number")}       value="29801••••••••••••" mono />
-            <InfoRow label={t("Background Check")} value={<span style={{ color: C.green }}>{t("Cleared — Jan 2024")}</span>} />
-          </InfoCard>
-        </div>
-      )}
-
-      {tab === "Weekly Schedule" && (
-        <div className="grid grid-cols-5 gap-3">
-          {handymanSchedule.map(day => (
-            <div key={day.day} className="rounded-xl border p-4" style={{ background: C.card, borderColor: C.border }}>
-              <div className="text-xs font-semibold mb-3" style={{ color: C.textPrimary }}>{day.day}</div>
-              {day.jobs.length === 0 ? (
-                <div className="text-xs text-center py-4" style={{ color: C.textMuted }}>{t("Free")}</div>
-              ) : (
-                <div className="space-y-2">
-                  {day.jobs.map(j => (
-                    <div key={j} className="text-xs px-2 py-1.5 rounded-lg" style={{ background: C.goldLight, color: C.gold }}>{j}</div>
-                  ))}
-                </div>
-              )}
+      <div className="flex items-start justify-between gap-4 flex-wrap">
+        <div className="flex items-center gap-3">
+          <BackBtn to="/staff/handyman" />
+          {h.image_url ? <img src={h.image_url} alt="" className="w-11 h-11 rounded-full object-cover" /> : <Avatar name={h.name} size={44} />}
+          <div>
+            <div className="flex items-center gap-2 flex-wrap">
+              <h1 className="text-lg font-bold" style={{ color: C.textPrimary }} dir="auto">{h.name}</h1>
+              <StatusBadge status={h.status} />
+              {!h.enabled_by_company && <ModuleTag label="Disabled by company" />}
             </div>
-          ))}
+            <div className="text-xs mt-0.5" style={{ color: C.textMuted }}>
+              <span className="font-mono">#{h.id}</span>
+              {h.company && <> · {t("Works for")} <span dir="auto">{h.company.name}</span></>}
+              {h.designation && <> · {localized(h.designation)}</>}
+            </div>
+          </div>
         </div>
-      )}
+        <OutlineBtn small onClick={() => navigate(`/providers/registry/${h.id}`)}>
+          <ExternalLink size={12} />{t("Provider profile")}
+        </OutlineBtn>
+      </div>
 
-      {tab === "Job History" && (
-        <TableWrapper>
-          <thead><tr><Th>{t("Job ID")}</Th><Th>{t("Service")}</Th><Th>{t("Customer")}</Th><Th>{t("Amount")}</Th><Th>{t("Date")}</Th><Th>{t("Rating")}</Th><Th>{t("Status")}</Th></tr></thead>
-          <tbody>
-            {handymanHistory.map(j => (
-              <tr key={j.id} className="hover:bg-slate-50/60 transition-colors">
-                <Td mono>{j.id}</Td>
-                <Td><span className="font-medium">{j.service}</span></Td>
-                <Td><div className="flex items-center gap-2"><Avatar name={j.customer} size={22} />{j.customer}</div></Td>
-                <Td mono>{j.amount}</Td>
-                <Td>{j.date}</Td>
-                <Td><StarRating rating={j.rating} /></Td>
-                <Td><StatusBadge status={j.status} /></Td>
-              </tr>
-            ))}
-          </tbody>
-        </TableWrapper>
-      )}
+      <div className="grid grid-cols-2 xl:grid-cols-4 gap-3.5">
+        <KPICard title={t("Jobs")} value={num(h.jobs.total)} sub={`${num(h.jobs.open)} ${t("open")} · ${h.last_job_at ? `${t("last")} ${ago(h.last_job_at)}` : t("no jobs yet")}`}
+          icon={<Package size={15} />} accent={C.blueMid} />
+        <KPICard title={t("Completion Rate")} value={h.jobs.completion_rate === null ? "—" : `${h.jobs.completion_rate}%`}
+          sub={`${num(h.jobs.completed)} ${t("completed")} · ${num(h.jobs.cancelled)} ${t("cancelled")}`} icon={<CheckCircle2 size={15} />} accent={C.green} />
+        <KPICard title={t("Completed job value")} value={money(h.completed_value)}
+          sub={h.handyman_fees !== null ? `${t("Handyman fees")}: ${money(h.handyman_fees)}` : t("Booking value of completed jobs")}
+          icon={<DollarSign size={15} />} accent={C.purple} />
+        <KPICard title={t("Average rating")} value={h.rating.average === null ? "—" : h.rating.average.toFixed(2)}
+          sub={`${num(h.rating.count)} ${t("ratings on their jobs")}`} icon={<Star size={15} />} accent={C.orange} />
+      </div>
 
-      {tab === "Violations" && (
-        <div className="rounded-xl border flex flex-col items-center justify-center py-16 text-center" style={{ background: C.card, borderColor: C.border }}>
-          <CheckCircle2 size={40} color={C.green} />
-          <div className="text-base font-semibold mt-3" style={{ color: C.textPrimary }}>{t("No violations on record")}</div>
-          <div className="text-sm mt-1" style={{ color: C.textSecondary }}>{t("This technician has maintained a clean compliance record.")}</div>
-        </div>
+      <CountTabs value={tab} onChange={setTab} tabs={[
+        { key: "Overview", label: "Overview" },
+        { key: "Jobs", label: "Jobs", count: h.jobs.total },
+        { key: "Reviews", label: "Reviews", count: h.rating.count },
+      ]} />
+
+      {tab === "Overview" && <Overview h={h} />}
+      {tab === "Jobs" && (
+        <ServiceBookingsTable
+          queryKey={["handyman", id, "jobs"]}
+          fetch={params => handymenApi.jobs(id, params)}
+          groupCounts={{ all: h.jobs.total, active: h.jobs.open, completed: h.jobs.completed, cancelled: h.jobs.cancelled }}
+          onOpen={b => navigate(`/bookings/services/${b.id}`)}
+        />
       )}
+      {tab === "Reviews" && <Reviews h={h} />}
     </div>
+  );
+}
+
+function Overview({ h }: { h: HandymanDetail }) {
+  const byDay = new Map(h.schedule.map(s => [s.day, s]));
+  return (
+    <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
+      <div className="lg:col-span-2 space-y-4">
+        <InfoCard title="Skills">
+          {h.skills.length === 0 ? <div className="text-xs" style={{ color: C.textMuted }}>{t("No skills listed.")}</div> : (
+            <div className="flex flex-wrap gap-1.5">{h.skills.map(s => <span key={s} dir="auto"><ModuleTag label={s} /></span>)}</div>
+          )}
+        </InfoCard>
+        <InfoCard title="Service areas">
+          {h.areas.length === 0 ? <div className="text-xs" style={{ color: C.textMuted }}>{t("No service areas set.")}</div> : (
+            <div className="space-y-1.5">
+              {h.areas.map(a => (
+                <div key={a.id} className="flex items-center justify-between text-xs">
+                  <span className="flex items-center gap-1.5" style={{ color: a.is_active ? C.textPrimary : C.textMuted }}>
+                    <MapPin size={11} /><span dir="auto">{a.city}{a.state ? `, ${a.state}` : ""}</span>
+                  </span>
+                  <span className="flex items-center gap-2">
+                    <span style={{ color: C.textMuted }}>{t(a.source === "assigned" ? "Assigned by company" : "Own area")}</span>
+                    <StatusBadge status={a.is_active ? "active" : "inactive"} />
+                  </span>
+                </div>
+              ))}
+            </div>
+          )}
+        </InfoCard>
+        <InfoCard title="Weekly schedule">
+          {h.schedule.length === 0 ? <div className="text-xs" style={{ color: C.textMuted }}>{t("No working hours set.")}</div> : (
+            <div className="grid grid-cols-2 sm:grid-cols-4 xl:grid-cols-7 gap-2">
+              {DAYS.map(d => {
+                const s = byDay.get(d);
+                return (
+                  <div key={d} className="rounded-lg p-2 text-center border" style={{ borderColor: C.border, background: s ? C.bg : "transparent" }}>
+                    <div className="text-[11px] font-semibold" style={{ color: C.textSecondary }}>{t(d)}</div>
+                    <div className="text-xs font-mono mt-1" style={{ color: s ? C.textPrimary : C.textMuted }} dir="ltr">{s ? `${s.from}–${s.to}` : t("Off")}</div>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </InfoCard>
+      </div>
+      <div className="space-y-4">
+        <InfoCard title="Profile">
+          <InfoRow label="Phone" value={h.phone ? <span dir="ltr">{h.phone}</span> : "—"} />
+          <InfoRow label="Email" value={h.email ?? "—"} />
+          <InfoRow label="City" value={h.city ?? "—"} />
+          <InfoRow label="Years of experience" value={h.years_of_experience !== null ? String(h.years_of_experience) : "—"} />
+          <InfoRow label="Available today" value={h.available_today ? "Yes" : "No"} />
+          <InfoRow label="Available tomorrow" value={h.available_tomorrow ? "Yes" : "No"} />
+          <InfoRow label="Joined" value={date(h.created_at)} />
+        </InfoCard>
+        {h.bio && (
+          <InfoCard title="Bio">
+            <div className="text-xs whitespace-pre-line" style={{ color: C.textSecondary }} dir="auto">{h.bio}</div>
+          </InfoCard>
+        )}
+      </div>
+    </div>
+  );
+}
+
+function Reviews({ h }: { h: HandymanDetail }) {
+  const navigate = useNavigate();
+  if (h.reviews.length === 0) {
+    return <InfoCard><div className="text-xs text-center py-6" style={{ color: C.textMuted }}>{t("No ratings on this handyman's jobs yet.")}</div></InfoCard>;
+  }
+  return (
+    <InfoCard title="Latest ratings">
+      <div className="space-y-3">
+        {h.reviews.map(r => (
+          <div key={r.id} className="pb-3 border-b last:border-b-0" style={{ borderColor: C.border }}>
+            <div className="flex items-center justify-between gap-3">
+              <span className="flex items-center gap-1">
+                {Array.from({ length: 5 }).map((_, i) => <Star key={i} size={12} fill={i < r.rating ? C.orange : "transparent"} color={C.orange} />)}
+                <span className="text-xs ms-2" dir="auto" style={{ color: C.textPrimary }}>{r.customer?.name ?? t("Deleted customer")}</span>
+              </span>
+              <span className="text-xs" style={{ color: C.textMuted }}>
+                <button className="font-mono underline me-2" onClick={() => navigate(`/bookings/services/${r.booking_id}`)}>#{r.booking_id}</button>
+                {ago(r.created_at)}
+              </span>
+            </div>
+            {r.review && <div className="text-xs mt-1" style={{ color: C.textSecondary }} dir="auto">{r.review}</div>}
+          </div>
+        ))}
+      </div>
+    </InfoCard>
   );
 }

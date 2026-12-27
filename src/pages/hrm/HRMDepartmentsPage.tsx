@@ -1,47 +1,65 @@
-import React from "react";
+// Departments. Headcount is counted from employees, never typed.
+import React, { useState } from "react";
 import { useOutletContext } from "react-router";
-import { Plus } from "lucide-react";
+import { useQuery } from "@tanstack/react-query";
+import { Pencil, Plus } from "lucide-react";
 import { C } from "@/theme";
 import { t } from "@/i18n";
 import { RootCtx } from "@/types";
-import { hrmDepartments } from "@/mock/mockData";
-import { Stat, PrimaryBtn, OutlineBtn, Avatar } from "@/components/ui/CommonUI";
+import { ActionDialog } from "@/components/ui/ActionDialog";
+import { OutlineBtn, PrimaryBtn, TableWrapper, Td, Th } from "@/components/ui/CommonUI";
+import { EmptyRow, ErrorBlock, LoadingBlock } from "@/components/ui/DataStates";
+import { PersonSelect } from "@/components/hr/employeeDialogs";
+import { Field, Text, nameOf, useHrAction } from "@/components/hr/shared";
+import { hrApi } from "@/api/endpoints";
+import { useAuth } from "@/api/useAuth";
+import { num } from "@/api/format";
+import type { HrDepartment } from "@/api/types";
 
 export function HRMDepartmentsPage() {
   const { showToast } = useOutletContext<RootCtx>();
+  const canManage = useAuth().can("dashboard.hr.manage");
+  const [editing, setEditing] = useState<HrDepartment | "new" | null>(null);
+  const q = useQuery({ queryKey: ["hr", "departments"], queryFn: hrApi.departments });
+  if (q.isPending) return <LoadingBlock />;
+  if (q.isError) return <ErrorBlock error={q.error} onRetry={() => q.refetch()} />;
+
   return (
     <div className="space-y-4">
-      <div className="flex items-center justify-between">
-        <div className="grid grid-cols-3 gap-4 flex-1 mr-4">
-          <Stat label={t("Departments")}      value={hrmDepartments.length} />
-          <Stat label={t("Total Headcount")}  value={hrmDepartments.reduce((s, d) => s + d.headcount, 0)} color={C.blue} />
-          <Stat label={t("Total Budget")}     value="EGP 1.845M" color={C.green} />
-        </div>
-        <PrimaryBtn small onClick={() => showToast("New department created.")}><Plus size={12} />{t("Add Department")}</PrimaryBtn>
+      <div className="flex items-center justify-between gap-3">
+        <p className="text-xs" style={{ color: C.textSecondary }}>{t("Headcount is counted from employees who work here now.")}</p>
+        {canManage && <PrimaryBtn small onClick={() => setEditing("new")}><Plus size={13} /> {t("Add department")}</PrimaryBtn>}
       </div>
-      <div className="grid grid-cols-2 gap-4">
-        {hrmDepartments.map(d => (
-          <div key={d.id} className="rounded-xl border p-5" style={{ background: C.card, borderColor: C.border }}>
-            <div className="flex items-start justify-between mb-4">
-              <div>
-                <div className="text-sm font-bold" style={{ color: C.textPrimary }}>{d.name}</div>
-                <div className="text-xs mt-0.5" style={{ color: C.textSecondary }}>Head: {d.head}</div>
-              </div>
-              <OutlineBtn small onClick={() => showToast(`${d.name} settings opened.`)}>{t("Manage")}</OutlineBtn>
-            </div>
-            <div className="grid grid-cols-2 gap-3">
-              <div className="rounded-lg p-3" style={{ background: C.bg }}>
-                <div className="text-xs mb-1" style={{ color: C.textMuted }}>{t("Headcount")}</div>
-                <div className="text-lg font-bold" style={{ color: C.blue }}>{d.headcount}</div>
-              </div>
-              <div className="rounded-lg p-3" style={{ background: C.bg }}>
-                <div className="text-xs mb-1" style={{ color: C.textMuted }}>{t("Monthly Budget")}</div>
-                <div className="text-sm font-bold" style={{ color: C.green }}>{d.budget}</div>
-              </div>
-            </div>
-          </div>
-        ))}
-      </div>
+      <TableWrapper>
+        <thead><tr><Th>Department</Th><Th>Department manager</Th><Th>Headcount</Th>{canManage && <Th>Actions</Th>}</tr></thead>
+        <tbody>
+          {q.data.length === 0 && <EmptyRow cols={canManage ? 4 : 3} label="No departments yet." />}
+          {q.data.map(d => (
+            <tr key={d.id}>
+              <Td><span className="font-medium" dir="auto">{nameOf(d)}</span></Td>
+              <Td>{d.manager ? <><bdi>{nameOf(d.manager)}</bdi>{d.manager.has_left && <span style={{ color: C.orange }}> – {t("Left")}</span>}</> : "—"}</Td>
+              <Td>{num(d.headcount)}</Td>
+              {canManage && <Td><OutlineBtn small onClick={() => setEditing(d)}><Pencil size={12} /> {t("Edit")}</OutlineBtn></Td>}
+            </tr>
+          ))}
+        </tbody>
+      </TableWrapper>
+      {editing && <DepartmentDialog department={editing === "new" ? undefined : editing} onClose={() => setEditing(null)} onDone={showToast} />}
     </div>
+  );
+}
+
+function DepartmentDialog({ department: d, onClose, onDone }: { department?: HrDepartment; onClose: () => void; onDone: (msg: string) => void }) {
+  const [en, setEn] = useState(d?.name_en ?? "");
+  const [ar, setAr] = useState(d?.name_ar ?? "");
+  const [manager, setManager] = useState(String(d?.manager?.id ?? ""));
+  const a = useHrAction(() => hrApi.saveDepartment(d?.id ?? null, { name_en: en.trim(), name_ar: ar.trim(), manager_id: Number(manager) || null }), () => { onDone(t("Department saved.")); onClose(); });
+  return (
+    <ActionDialog open title={t(d ? "Edit department" : "Add department")} confirmLabel={t("Save")} busy={a.busy} error={a.error} onClose={onClose}
+      onConfirm={() => en.trim().length < 2 || ar.trim().length < 2 ? a.setError(t("Enter the name in English and in Arabic.")) : a.submit()}>
+      <Field label="Name in English"><Text value={en} onChange={setEn} dir="ltr" maxLength={100} autoFocus /></Field>
+      <Field label="Name in Arabic"><Text value={ar} onChange={setAr} dir="rtl" maxLength={100} /></Field>
+      <Field label="Department manager"><PersonSelect value={manager} onChange={setManager} current={d?.manager} label="Department manager" empty="No manager" /></Field>
+    </ActionDialog>
   );
 }

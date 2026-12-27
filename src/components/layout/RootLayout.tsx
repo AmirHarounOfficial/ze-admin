@@ -37,7 +37,7 @@ export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundarySt
           <AlertCircle size={44} color={C.red} className="mx-auto" />
           <h2 className="text-lg font-bold" style={{ color: C.textPrimary }}>{t("Something went wrong")}</h2>
           <p className="text-xs font-mono p-3 rounded-lg text-start overflow-x-auto" style={{ background: C.bg, color: C.red }}>
-            {this.state.error?.message ?? "An unexpected runtime error occurred."}
+            {this.state.error?.message ?? t("An unexpected runtime error occurred.")}
           </p>
           <PrimaryBtn onClick={() => { this.setState({ hasError: false, error: null }); window.location.reload(); }}>
             <RefreshCw size={13} /> {t("Reload Page")}
@@ -54,7 +54,7 @@ export function RootLayout() {
   const [toast, setToast] = useState<string | null>(null);
   const [themeVer, setThemeVer] = useState(0);
 
-  function showToast(msg = "Action completed successfully.") {
+  function showToast(msg = t("Action completed successfully.")) {
     setToast(msg);
   }
 
