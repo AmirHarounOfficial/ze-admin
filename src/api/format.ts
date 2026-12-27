@@ -7,6 +7,8 @@ const locale = () => (_lang === "ar" ? "ar-EG" : "en-US");
 
 export function money(value: number | null | undefined, currency = "EGP", compact = false): string {
   if (value === null || value === undefined) return "—";
+  // Intl throws on anything but a three-letter code, which would take the whole page down.
+  if (!/^[A-Za-z]{3}$/.test(currency)) return `${num(value)} ${currency ?? ""}`.trim();
   return new Intl.NumberFormat(locale(), {
     style: "currency",
     currency,
@@ -20,20 +22,27 @@ export function num(value: number | null | undefined): string {
   return new Intl.NumberFormat(locale()).format(value);
 }
 
+/** The date, or null when it is empty or unreadable. Old rows can hold MySQL's "0000-00-00", and Intl throws on it. */
+export function parseDate(iso: string | null | undefined): Date | null {
+  const d = iso ? new Date(iso) : null;
+  return d && !Number.isNaN(d.getTime()) ? d : null;
+}
+
 export function dateTime(iso: string | null | undefined): string {
-  if (!iso) return "—";
-  return new Intl.DateTimeFormat(locale(), { dateStyle: "medium", timeStyle: "short" }).format(new Date(iso));
+  const d = parseDate(iso);
+  return d ? new Intl.DateTimeFormat(locale(), { dateStyle: "medium", timeStyle: "short" }).format(d) : "—";
 }
 
 export function date(iso: string | null | undefined): string {
-  if (!iso) return "—";
-  return new Intl.DateTimeFormat(locale(), { dateStyle: "medium" }).format(new Date(iso));
+  const d = parseDate(iso);
+  return d ? new Intl.DateTimeFormat(locale(), { dateStyle: "medium" }).format(d) : "—";
 }
 
 /** "5 min ago", "3 h ago", "2 d ago" in the current language; a plain date after a month. */
 export function ago(iso: string | null | undefined): string {
-  if (!iso) return "—";
-  const minutes = Math.max(0, Math.round((Date.now() - new Date(iso).getTime()) / 60000));
+  const d = parseDate(iso);
+  if (!d) return "—";
+  const minutes = Math.max(0, Math.round((Date.now() - d.getTime()) / 60000));
   if (minutes > 60 * 24 * 30) return date(iso);
   const rtf = new Intl.RelativeTimeFormat(locale(), { numeric: "auto", style: "short" });
   if (minutes < 60) return rtf.format(-minutes, "minute");

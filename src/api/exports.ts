@@ -1,5 +1,5 @@
 // Columns of the CSV files that list pages can download.
-import { localized, codeLabel, verticalLabel } from "./format";
+import { localized, codeLabel, verticalLabel, parseDate } from "./format";
 import type {
   AuditEntry, CustomerSummary, HandymanSummary, LedgerBooking, MarketerSummary, MarketerWithdrawal, PaymentRow, ProviderPayout, ProviderSummary,
   RefundRow, RoadsideCaptain,
@@ -16,7 +16,7 @@ export interface CsvSheet<T> {
 }
 
 /** Cairo time, in a form that spreadsheets read as a date. */
-const when = (iso: string | null | undefined): string => (iso ? new Date(iso).toLocaleString("sv-SE", { timeZone: "Africa/Cairo" }).slice(0, 16) : "");
+const when = (iso: string | null | undefined): string => parseDate(iso)?.toLocaleString("sv-SE", { timeZone: "Africa/Cairo" }).slice(0, 16) ?? "";
 const code = (value: string | null | undefined): string => (value ? codeLabel(value) : "");
 
 export const customersCsv: CsvSheet<CustomerSummary> = {
