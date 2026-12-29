@@ -158,8 +158,8 @@ function Editor({ plan, modules }: { plan?: Plan; modules: PlanModule[] }) {
           <div className="flex items-center justify-between gap-3 border-t pt-4" style={{ borderColor: C.border }}>
             <button type="button" className="px-4 py-2 rounded-lg border text-sm font-medium" style={{ borderColor: C.border, color: C.textPrimary }}
               onClick={() => (step === 0 ? navigate(PLANS_URL) : go(step - 1))}>{t(step === 0 ? "Cancel" : "Back")}</button>
-            <button type="button" disabled={a.busy} className="px-5 py-2 rounded-lg text-sm font-semibold text-white flex items-center gap-2"
-              style={{ background: "linear-gradient(135deg, #7C3AED, #5B21B6)", opacity: a.busy ? 0.7 : 1 }} onClick={() => (step === REVIEW ? save() : go(step + 1))}>
+            <button type="button" disabled={a.busy} className="px-4 py-2 rounded-lg text-sm font-medium text-white transition-opacity hover:opacity-90 flex items-center gap-2"
+              style={{ background: C.gold, opacity: a.busy ? 0.7 : 1 }} onClick={() => (step === REVIEW ? save() : go(step + 1))}>
               {a.busy && <RefreshCw size={13} className="animate-spin" />}
               {t(step === REVIEW ? (plan ? "Save plan" : "Create plan") : step === REVIEW - 1 ? "Continue to review" : "Continue")}
             </button>
@@ -170,7 +170,7 @@ function Editor({ plan, modules }: { plan?: Plan; modules: PlanModule[] }) {
             onDragOver={step === 2 ? e => { e.preventDefault(); setDropping(true); } : undefined}
             onDragLeave={e => { if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setDropping(false); }}
             onDrop={step === 2 ? e => { e.preventDefault(); setDropping(false); const x = FEATURE_LIBRARY[Number(e.dataTransfer.getData("text/plain") || -1)]; if (x) addFeature(x); } : undefined}>
-            <div className="text-xs font-semibold" style={{ color: C.purple }}>{t("Card preview")}</div>
+            <div className="text-xs font-semibold" style={{ color: C.gold }}>{t("Card preview")}</div>
             {card}
           </div>
         )}
@@ -184,20 +184,20 @@ function Stepper({ step, onGo }: { step: number; onGo: (s: number) => void }) {
     <div className="space-y-3">
       <div className="flex justify-between text-xs">
         <span style={{ color: C.textSecondary }}>{step === REVIEW ? t("Review and confirm") : `${t("Step")} ${num(step + 1)} ${t("of")} ${num(REVIEW)}`}</span>
-        <span style={{ color: C.purple }}>{num(Math.round((step / REVIEW) * 100))}% {t("complete")}</span>
+        <span style={{ color: C.gold }}>{num(Math.round((step / REVIEW) * 100))}% {t("complete")}</span>
       </div>
       <ol className="grid grid-cols-4 gap-1">
         {STEPS.map((s, i) => {
           const done = i < step, now = i === step;
           return (
             <li key={s.title} className="relative">
-              {i > 0 && <span aria-hidden className="absolute top-[18px] h-0.5 end-1/2 w-full" style={{ background: i <= step ? C.purple : C.border }} />}
+              {i > 0 && <span aria-hidden className="absolute top-[18px] h-0.5 end-1/2 w-full" style={{ background: i <= step ? C.gold : C.border }} />}
               <button type="button" aria-current={now ? "step" : undefined} onClick={() => onGo(i)} className="relative z-10 w-full flex flex-col items-center text-center gap-1">
                 <span className="w-9 h-9 rounded-full flex items-center justify-center text-sm font-bold border-2"
-                  style={done ? { background: C.purple, borderColor: C.purple, color: "#fff" } : now ? { background: "#18181B", borderColor: C.purple, color: "#fff" } : { background: C.card, borderColor: C.border, color: C.textMuted }}>
+                  style={done ? { background: C.gold, borderColor: C.gold, color: "#fff" } : now ? { background: C.sidebar, borderColor: C.gold, color: "#fff" } : { background: C.card, borderColor: C.border, color: C.textMuted }}>
                   {done ? <Tick size={16} /> : num(i + 1)}
                 </span>
-                <span className="text-xs font-semibold" style={{ color: done ? C.purple : now ? C.textPrimary : C.textMuted }}>{t(s.title)}</span>
+                <span className="text-xs font-semibold" style={{ color: done ? C.gold : now ? C.textPrimary : C.textMuted }}>{t(s.title)}</span>
                 <span className="text-[11px] hidden sm:block" style={{ color: C.textMuted }}>{t(s.hint)}</span>
               </button>
             </li>
@@ -209,18 +209,18 @@ function Stepper({ step, onGo }: { step: number; onGo: (s: number) => void }) {
 }
 
 const Heading = ({ title, hint }: { title: string; hint: string }) => (
-  <div><h2 className="text-xl font-bold" style={{ color: C.textPrimary }}>{t(title)}</h2><p className="text-sm mt-1" style={{ color: C.textSecondary }}>{t(hint)}</p></div>
+  <div><h2 className="text-base font-semibold" style={{ color: C.textPrimary }}>{t(title)}</h2><p className="text-xs mt-1" style={{ color: C.textSecondary }}>{t(hint)}</p></div>
 );
 
-const Box = ({ children }: { children: React.ReactNode }) => <div className="rounded-2xl border p-5 space-y-4" style={{ background: C.card, borderColor: C.border }}>{children}</div>;
+const Box = ({ children }: { children: React.ReactNode }) => <div className="rounded-xl border p-5 space-y-4" style={{ background: C.card, borderColor: C.border }}>{children}</div>;
 
 /** One of a few large options. */
 function Option({ on, onClick, title, hint, icon, center }: { on: boolean; onClick: () => void; title: string; hint?: string; icon?: React.ReactNode; center?: boolean }) {
   return (
     <button type="button" aria-pressed={on} onClick={onClick} className={`rounded-xl border-2 p-3 flex items-center gap-3 ${center ? "justify-center text-center" : "text-start"}`}
-      style={{ borderColor: on ? C.purple : C.border, background: on ? C.purpleLight : C.bg }}>
-      {icon && <span style={{ color: on ? C.purple : C.textMuted }}>{icon}</span>}
-      <span><span className="block text-sm font-semibold" style={{ color: on ? C.purple : C.textPrimary }}>{t(title)}</span>{hint && <span className="block text-[11px]" style={{ color: C.textSecondary }}>{t(hint)}</span>}</span>
+      style={{ borderColor: on ? C.gold : C.border, background: on ? C.goldLight : C.bg }}>
+      {icon && <span style={{ color: on ? C.gold : C.textMuted }}>{icon}</span>}
+      <span><span className="block text-sm font-semibold" style={{ color: on ? C.gold : C.textPrimary }}>{t(title)}</span>{hint && <span className="block text-[11px]" style={{ color: C.textSecondary }}>{t(hint)}</span>}</span>
     </button>
   );
 }
@@ -230,9 +230,9 @@ type SetField = <K extends keyof Form>(key: K) => (v: Form[K]) => void;
 function ModulesStep({ f, setF, modules }: { f: Form; setF: React.Dispatch<React.SetStateAction<Form>>; modules: PlanModule[] }) {
   const toggle = (id: number) => setF(p => ({ ...p, allModules: false, modules: p.modules.includes(id) ? p.modules.filter(x => x !== id) : [...p.modules, id] }));
   const tile = (key: React.Key, on: boolean, onClick: () => void, picture: React.ReactNode, title: string, note?: string) => (
-    <button key={key} type="button" aria-pressed={on} onClick={onClick} className="relative rounded-2xl border-2 p-5 text-start transition-shadow hover:shadow-md"
-      style={{ background: C.card, borderColor: on ? C.purple : C.border }}>
-      {on && <span className="absolute top-3 end-3 w-6 h-6 rounded-full flex items-center justify-center" style={{ background: C.purple }}><Tick size={14} color="#fff" /></span>}
+    <button key={key} type="button" aria-pressed={on} onClick={onClick} className="relative rounded-xl border-2 p-5 text-start transition-shadow hover:shadow-md"
+      style={{ background: C.card, borderColor: on ? C.gold : C.border }}>
+      {on && <span className="absolute top-3 end-3 w-6 h-6 rounded-full flex items-center justify-center" style={{ background: C.gold }}><Tick size={14} color="#fff" /></span>}
       {picture}
       <span className="block mt-3 text-sm font-bold" style={{ color: C.textPrimary }}>{title}</span>
       {note && <span className="block text-xs mt-0.5" style={{ color: C.textSecondary }}>{note}</span>}
@@ -243,7 +243,7 @@ function ModulesStep({ f, setF, modules }: { f: Form; setF: React.Dispatch<React
       <Heading title="Choose the modules" hint="Only providers who work in these modules see the plan and can buy it. You can choose more than one." />
       <div className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-4 gap-3">
         {tile("all", f.allModules, () => setF(p => ({ ...p, allModules: !p.allModules, modules: [] })),
-          <span className="w-12 h-12 rounded-xl flex items-center justify-center" style={{ background: C.purpleLight }}><Layers size={22} color={C.purple} /></span>, t("All modules"), t("Also modules added later"))}
+          <span className="w-12 h-12 rounded-xl flex items-center justify-center" style={{ background: C.goldLight }}><Layers size={22} color={C.gold} /></span>, t("All modules"), t("Also modules added later"))}
         {modules.map(m => tile(m.id, !f.allModules && f.modules.includes(m.id), () => toggle(m.id), <Thumb url={m.image_url} contain className="w-12 h-12 rounded-xl" />, moduleName(m), m.is_active ? undefined : t("inactive")))}
       </div>
     </>
@@ -290,7 +290,7 @@ function FeaturesStep({ f, chosen, modules, onAdd }: { f: Form; chosen: PlanModu
   return (
     <>
       <Heading title="Features" hint="Choose the lines that the plan card lists. They describe the plan; they don't switch anything on or off in the app." />
-      <div className="rounded-xl px-4 py-3 flex items-center gap-3 text-sm" style={{ background: C.purpleLight, color: C.purple }}><Zap size={16} className="shrink-0" /><span>{t("Points balance")}: <b>{num(Number(f.points) || 0)}</b></span></div>
+      <div className="rounded-xl px-4 py-3 flex items-center gap-3 text-sm" style={{ background: C.goldLight, color: C.gold }}><Zap size={16} className="shrink-0" /><span>{t("Points balance")}: <b>{num(Number(f.points) || 0)}</b></span></div>
       <Box>
         <div className="flex items-center justify-between"><b className="text-sm" style={{ color: C.textPrimary }}>{t("Feature library")}</b><span className="text-xs" style={{ color: C.textMuted }}>{num(offered.length)}</span></div>
         <SearchBar placeholder="Search for a feature…" value={search} onChange={setSearch} />
@@ -301,8 +301,8 @@ function FeaturesStep({ f, chosen, modules, onAdd }: { f: Form; chosen: PlanModu
             return (
               <div key={x.i} draggable={!used} onDragStart={e => e.dataTransfer.setData("text/plain", String(x.i))} className={`rounded-xl border p-3 flex items-center gap-2 ${used ? "" : "cursor-grab"}`}
                 style={{ borderColor: C.border, background: C.bg, opacity: used ? 0.55 : 1 }}>
-                <span className="flex-1 min-w-0"><span className="block text-xs font-semibold mb-1" style={{ color: C.textPrimary }}>{inLanguage(x)}</span><Pill tone={mod ? "purple" : "plain"}>{mod ? moduleName(mod) : t("Any module")}</Pill></span>
-                <button type="button" disabled={used} aria-label={`${t("Add")}: ${inLanguage(x)}`} onClick={() => onAdd(x)} className="w-7 h-7 rounded-full flex items-center justify-center shrink-0" style={{ background: C.card, color: used ? C.green : C.purple }}>
+                <span className="flex-1 min-w-0"><span className="block text-xs font-semibold mb-1" style={{ color: C.textPrimary }}>{inLanguage(x)}</span><Pill tone={mod ? "gold" : "plain"}>{mod ? moduleName(mod) : t("Any module")}</Pill></span>
+                <button type="button" disabled={used} aria-label={`${t("Add")}: ${inLanguage(x)}`} onClick={() => onAdd(x)} className="w-7 h-7 rounded-full flex items-center justify-center shrink-0" style={{ background: C.card, color: used ? C.green : C.gold }}>
                   {used ? <Tick size={14} /> : <Plus size={14} />}
                 </button>
               </div>
@@ -317,7 +317,7 @@ function FeaturesStep({ f, chosen, modules, onAdd }: { f: Form; chosen: PlanModu
           <Text value={own.en ?? ""} onChange={en => setOwn(p => ({ ...p, en }))} dir="ltr" maxLength={200} placeholder={t("English")} aria-label={t("English")} />
           <Text value={own.ar ?? ""} onChange={ar => setOwn(p => ({ ...p, ar }))} dir="rtl" maxLength={200} placeholder={t("Arabic")} aria-label={t("Arabic")} />
           <button type="button" disabled={!ready} onClick={() => { onAdd({ en: own.en!.trim(), ar: own.ar!.trim() }); setOwn({ en: "", ar: "" }); }}
-            className="px-3 py-2 rounded-lg text-xs font-semibold text-white" style={{ background: C.purple, opacity: ready ? 1 : 0.5 }}>{t("Add")}</button>
+            className="px-3 py-2 rounded-lg text-xs font-semibold text-white" style={{ background: C.gold, opacity: ready ? 1 : 0.5 }}>{t("Add")}</button>
         </div>
       </Box>
     </>
@@ -352,13 +352,13 @@ function ValidityStep({ f, set }: { f: Form; set: SetField }) {
 function Review({ f, modules, isNew, onEdit, sure, setSure }: { f: Form; modules: PlanModule[]; isNew: boolean; onEdit: (s: number) => void; sure: boolean; setSure: (v: boolean) => void }) {
   const limit = (v: string) => (v.trim() ? num(Number(v)) : t("No limit"));
   const fact = (icon: React.ReactNode, label: string, value: string) => (
-    <div className="rounded-xl p-3" style={{ background: "rgba(255,255,255,0.08)" }}><div className="flex items-center gap-1.5 text-[11px] text-slate-300">{icon} {t(label)}</div><b className="text-sm text-white">{value}</b></div>
+    <div className="rounded-xl p-3" style={{ background: "rgba(255,255,255,0.08)" }}><div className="flex items-center gap-1.5 text-[11px] text-white/70">{icon} {t(label)}</div><b className="text-sm text-white">{value}</b></div>
   );
   const part = (title: string, step: number, body: React.ReactNode) => (
-    <div className="rounded-2xl border" style={{ background: C.card, borderColor: C.border }}>
+    <div className="rounded-xl border" style={{ background: C.card, borderColor: C.border }}>
       <div className="flex justify-between items-center px-5 py-3 border-b" style={{ borderColor: C.border }}>
         <b className="text-sm" style={{ color: C.textPrimary }}>{t(title)}</b>
-        <button type="button" onClick={() => onEdit(step)} className="text-xs flex items-center gap-1" style={{ color: C.purple }}><Pencil size={12} /> {t("Edit")}</button>
+        <button type="button" onClick={() => onEdit(step)} className="text-xs flex items-center gap-1" style={{ color: C.gold }}><Pencil size={12} /> {t("Edit")}</button>
       </div>
       <div className="p-5">{body}</div>
     </div>
@@ -367,10 +367,10 @@ function Review({ f, modules, isNew, onEdit, sure, setSure }: { f: Form; modules
   return (
     <>
       <Heading title="Review and confirm" hint="Check the plan before you save it." />
-      <div className="rounded-2xl p-5 space-y-4" style={{ background: "linear-gradient(135deg, #18181B, #1E1B2E)" }}>
+      <div className="rounded-xl p-5 space-y-4" style={{ background: C.sidebar }}>
         <div className="flex justify-between gap-4 flex-wrap">
-          <div><div className="text-xl font-bold text-white" dir="auto">{inLanguage({ en: f.name_en, ar: f.name_ar })}</div><div className="text-xs text-slate-300 mt-1">{t(AUDIENCE[f.package_type])} · {t(f.is_active ? "Active" : "Inactive")}</div></div>
-          <div className="text-end"><div className="text-2xl font-bold text-white">{money(Number(f.price) || 0)}</div><div className="text-[11px] text-slate-300">{t("before tax")}</div></div>
+          <div><div className="text-xl font-bold text-white" dir="auto">{inLanguage({ en: f.name_en, ar: f.name_ar })}</div><div className="text-xs text-white/70 mt-1">{t(AUDIENCE[f.package_type])} · {t(f.is_active ? "Active" : "Inactive")}</div></div>
+          <div className="text-end"><div className="text-2xl font-bold text-white">{money(Number(f.price) || 0)}</div><div className="text-[11px] text-white/70">{t("before tax")}</div></div>
         </div>
         <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
           {fact(<Zap size={12} />, "Points", num(Number(f.points) || 0))}

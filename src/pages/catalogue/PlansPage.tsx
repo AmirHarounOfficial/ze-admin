@@ -51,9 +51,9 @@ export function PlansPage() {
       </div>
 
       <div className="grid grid-cols-2 xl:grid-cols-4 gap-3.5">
-        <KPICard title="Total plans" value={num(plans.length)} sub={`${num(count("inactive"))} ${t("inactive")}`} icon={<BadgeCheck size={15} />} accent={C.purple} />
+        <KPICard title="Total plans" value={num(plans.length)} sub={`${num(count("inactive"))} ${t("inactive")}`} icon={<BadgeCheck size={15} />} accent={C.blueMid} />
         <KPICard title="Active plans" value={num(count("active"))} sub={`${num(count("scheduled"))} ${t("scheduled")}`} icon={<TrendingUp size={15} />} accent={C.green} />
-        <KPICard title="Running subscriptions" value={num(stats?.active)} sub={`${num(stats?.new_this_month)} ${t("new this month")}`} icon={<Users2 size={15} />} accent={C.blueMid} />
+        <KPICard title="Running subscriptions" value={num(stats?.active)} sub={`${num(stats?.new_this_month)} ${t("new this month")}`} icon={<Users2 size={15} />} accent={C.orange} />
         <KPICard title="Paid by card this month" value={money(stats?.card_fees_this_month)} sub="Money that really came in" icon={<Wallet size={15} />} accent={C.gold} />
       </div>
 
@@ -94,7 +94,7 @@ export function PlansPage() {
                 <Td><StatusBadge status={p.status} />{p.status === "scheduled" && <div className="text-[11px] mt-1 whitespace-nowrap" style={{ color: C.textMuted }}>{t("From")} {day(p.available_from)}</div>}</Td>
                 {canEdit && (
                   <Td>
-                    <div className="flex gap-1.5">
+                    <div className="flex gap-1.5 whitespace-nowrap">
                       <OutlineBtn small onClick={() => navigate(`${PLANS_URL}/${p.id}/edit`)}><Pencil size={12} /> {t("Edit")}</OutlineBtn>
                       <OutlineBtn small onClick={() => setSwitching(p)}><Power size={12} /> {t(p.status === "inactive" ? "Turn on" : "Turn off")}</OutlineBtn>
                       {p.subscriptions_count === 0 && <OutlineBtn small onClick={() => setDeleting(p)}><Trash2 size={12} /> {t("Delete")}</OutlineBtn>}

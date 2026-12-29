@@ -40,10 +40,10 @@ export const FEATURE_LIBRARY: { module: number | "all"; en: string; ar: string }
 
 export const sameFeature = (a: Localized, b: Localized) => a.en === b.en && a.ar === b.ar;
 
-export function Pill({ children, tone = "purple" }: { children: React.ReactNode; tone?: "purple" | "plain" }) {
+export function Pill({ children, tone = "gold" }: { children: React.ReactNode; tone?: "gold" | "plain" }) {
   return (
     <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-medium"
-      style={tone === "purple" ? { background: C.purpleLight, color: C.purple } : { background: C.bg, color: C.textSecondary, border: `1px solid ${C.border}` }}>{children}</span>
+      style={tone === "gold" ? { background: C.goldLight, color: C.gold } : { background: C.bg, color: C.textSecondary, border: `1px solid ${C.border}` }}>{children}</span>
   );
 }
 
@@ -60,10 +60,10 @@ export interface CardPlan {
 /** How the plan reads as a card. With `onRemove`, its features can be taken off. */
 export function PlanCard({ plan: p, modules, onRemove, dropping }: { plan: CardPlan; modules: AppModule[]; onRemove?: (index: number) => void; dropping?: boolean }) {
   return (
-    <div className="rounded-2xl border overflow-hidden shadow-sm" style={{ background: C.card, borderColor: dropping ? C.purple : C.border }}>
-      <div className="h-2" style={{ background: "linear-gradient(90deg, #7C3AED, #6366F1)" }} />
+    <div className="rounded-xl border overflow-hidden" style={{ background: C.card, borderColor: dropping ? C.gold : C.border }}>
+      <div className="h-1" style={{ background: C.gold }} />
       <div className="p-5 space-y-4 text-center">
-        <span className="w-12 h-12 mx-auto rounded-2xl flex items-center justify-center" style={{ background: "linear-gradient(135deg, #7C3AED, #5B21B6)" }}><Zap size={22} color="#fff" /></span>
+        <span className="w-12 h-12 mx-auto rounded-xl flex items-center justify-center" style={{ background: C.sidebar }}><Zap size={22} color={C.gold} /></span>
         <div className="space-y-1.5">
           <div className="text-lg font-bold break-words" dir="auto" style={{ color: C.textPrimary }}>{p.name.en || p.name.ar ? inLanguage(p.name) : t("New plan")}</div>
           {(p.description.en || p.description.ar) && <p className="text-xs break-words" dir="auto" style={{ color: C.textSecondary }}>{inLanguage(p.description)}</p>}
@@ -73,9 +73,9 @@ export function PlanCard({ plan: p, modules, onRemove, dropping }: { plan: CardP
           <span className="text-3xl font-bold" style={{ color: C.textPrimary }}>{money(p.price)}</span>
           <div className="text-xs mt-1 flex items-center justify-center gap-1" style={{ color: C.textMuted }}><CalendarDays size={12} /> {lengthLabel(p.duration_months)} · {t("before tax")}</div>
         </div>
-        <div className="rounded-xl px-4 py-3 flex items-center gap-3 text-start" style={{ background: C.purpleLight }}>
-          <Zap size={18} color={C.purple} className="shrink-0" />
-          <div><div className="text-[11px]" style={{ color: C.purple }}>{t("Points balance")}</div><b style={{ color: C.textPrimary }}>{num(p.points)} {t("points")}</b></div>
+        <div className="rounded-xl px-4 py-3 flex items-center gap-3 text-start" style={{ background: C.goldLight }}>
+          <Zap size={18} color={C.gold} className="shrink-0" />
+          <div><div className="text-[11px]" style={{ color: C.gold }}>{t("Points balance")}</div><b style={{ color: C.textPrimary }}>{num(p.points)} {t("points")}</b></div>
         </div>
         <div className="space-y-2">
           <div className="text-[11px]" style={{ color: C.textMuted }}>{t("Modules")}</div>
@@ -93,7 +93,7 @@ export function PlanCard({ plan: p, modules, onRemove, dropping }: { plan: CardP
               </div>
             ))}
             {onRemove && (
-              <div className="rounded-xl border-2 border-dashed p-4 text-center text-xs" style={{ borderColor: dropping ? C.purple : C.border, color: dropping ? C.purple : C.textMuted }}>{t("Drag features here, or press + in the library")}</div>
+              <div className="rounded-xl border-2 border-dashed p-4 text-center text-xs" style={{ borderColor: dropping ? C.gold : C.border, color: dropping ? C.gold : C.textMuted }}>{t("Drag features here, or press + in the library")}</div>
             )}
           </div>
         )}
