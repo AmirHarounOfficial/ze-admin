@@ -32,7 +32,7 @@ export type Permission =
   | "dashboard.hr.manage"
   | "dashboard.hr.leave.approve" | "dashboard.erp.view" | "dashboard.erp.manage" | "dashboard.erp.approve"
   | "dashboard.marketing.view" | "dashboard.marketing.coupons.manage" | "dashboard.marketing.push.send"
-  | "dashboard.catalogue.view" | "dashboard.catalogue.manage"
+  | "dashboard.catalogue.view" | "dashboard.catalogue.manage" | "dashboard.catalogue.subscriptions.manage"
   | "dashboard.support.view"
   | "dashboard.support.reply"
   | "dashboard.support.chats.view"
@@ -2050,7 +2050,55 @@ export interface Plan {
   branches_limit: number | null;
   staff_limit: number | null;
   features: Localized[];
+  /** Empty: every module. */
+  module_ids: number[];
+  available_from: string | null;
+  status: "active" | "scheduled" | "inactive";
+  created_at: string | null;
   subscriptions_count: number;
+  active_subscriptions_count: number;
+}
+
+export interface PlanModule extends AppModule { image_url: string | null }
+
+export type SubscriptionState = "active" | "ended" | "stopped" | "unpaid";
+export type SubscriptionFilter = SubscriptionState | "ending";
+
+export interface ProviderSubscription {
+  id: number;
+  provider: { id: number; name: string | null; phone: string | null; role: string | null } | null;
+  plan: { id: number; name: Localized | string | null } | null;
+  state: SubscriptionState;
+  /** The provider's next subscription, when they bought one afterwards. */
+  next_id: number | null;
+  payment_status: string;
+  payment_source: "card" | "free" | "unverified" | null;
+  transaction_id: string | null;
+  start_date: string | null;
+  end_date: string | null;
+  days_left: number | null;
+  fee: number | null;
+  points: number | null;
+  used_points: number;
+  carried_points: number;
+  carried_until: string | null;
+  created_at: string | null;
+}
+
+export interface ProviderSubscriptionDetail extends ProviderSubscription {
+  tax: number | null;
+  invoice_url: string | null;
+  payments: { id: number; date: string | null; amount: number | null; status: string }[];
+  others: ProviderSubscription[];
+  changes: { id: number; action: string; admin: string | null; at: string | null; reason?: string; from?: string; to?: string }[];
+}
+
+export interface ProviderSubscriptionPage extends Paginated<ProviderSubscription> {
+  meta: Paginated<ProviderSubscription>["meta"] & {
+    counts: Record<SubscriptionFilter | "all", number>;
+    stats: { active: number; ending_soon: number; new_this_month: number; fees_this_month: number | null; card_fees_this_month: number | null };
+    ending_soon_days: number;
+  };
 }
 
 export interface Coupon {

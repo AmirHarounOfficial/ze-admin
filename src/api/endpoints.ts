@@ -23,7 +23,7 @@ import type {
   LeaveInput, LeavePreview, LeaveStatus, LeaveTypeCode,
   EquipmentDetail, EquipmentInput, EquipmentPage, EquipmentPlace, EquipmentStatus, EquipmentType, ErpExpense, ErpExpenseInput, ErpOptions, ErpStats, ErpSummary, ErpSupplier, ErpSupplierInput,
   ExpenseCategory, ExpenseFilterStatus,
-  TablePosition, CatalogueModule, CatalogueService, CatalogueServiceDetail, CatalogueServicePage, Category, Coupon, ModuleColour, Plan, PushCampaign, PushCampaignPage,
+  TablePosition, CatalogueModule, CatalogueService, CatalogueServiceDetail, CatalogueServicePage, Category, Coupon, ModuleColour, Plan, PlanModule, ProviderSubscriptionDetail, ProviderSubscriptionPage, SubscriptionFilter, PushCampaign, PushCampaignPage,
 } from "./types";
 
 type Data<T> = { data: T };
@@ -647,8 +647,8 @@ type ServiceInput = {
   title_en: string | null; title_ar: string | null; category_id: number; price: string; sale_price: string | null; inspection_price: string | null;
   is_active: boolean; reason: string;
 };
-type PlanInput = Pick<Plan, "package_type" | "type" | "duration_months" | "points" | "branches_limit" | "staff_limit" | "features">
-  & { name_en: string; name_ar: string; description_en: string | null; description_ar: string | null; price: string };
+type PlanInput = Pick<Plan, "package_type" | "type" | "duration_months" | "points" | "branches_limit" | "staff_limit" | "features" | "module_ids" | "available_from">
+  & { name_en: string; name_ar: string; description_en: string | null; description_ar: string | null; price: string; is_active: boolean };
 
 export const catalogueApi = {
   modules: () => api<Data<CatalogueModule[]>>("/catalogue/modules").then(r => r.data),
@@ -667,9 +667,17 @@ export const catalogueApi = {
   setServiceRemoved: (id: number, removed: boolean, reason: string) =>
     api<Data<CatalogueServiceDetail>>(`/catalogue/services/${id}/${removed ? "remove" : "restore"}`, { method: "POST", body: { reason } }),
 
-  plans: () => api<Data<Plan[]> & { meta: { ready: boolean } }>("/catalogue/plans"),
+  plans: () => api<Data<Plan[]> & { meta: { ready: boolean; modules?: PlanModule[] } }>("/catalogue/plans"),
   savePlan: (id: number | null, body: PlanInput) => api<Data<Plan>>(id ? `/catalogue/plans/${id}` : "/catalogue/plans", { method: id ? "PUT" : "POST", body }),
   deletePlan: (id: number) => api<Data<{ deleted: boolean }>>(`/catalogue/plans/${id}`, { method: "DELETE" }),
+  setPlanActive: (id: number, is_active: boolean) => api<Data<Plan>>(`/catalogue/plans/${id}/status`, { method: "POST", body: { is_active } }),
+
+  subscriptions: (params: { search?: string; state?: SubscriptionFilter; plan_id?: string; page?: number; per_page?: number }) =>
+    api<ProviderSubscriptionPage>("/catalogue/subscriptions", { query: { ...params } }),
+  subscription: (id: string) => api<Data<ProviderSubscriptionDetail>>(`/catalogue/subscriptions/${id}`).then(r => r.data),
+  setSubscriptionEnd: (id: number, end_date: string, reason: string) =>
+    api<Data<ProviderSubscriptionDetail>>(`/catalogue/subscriptions/${id}/end-date`, { method: "POST", body: { end_date, reason } }),
+  stopSubscription: (id: number, reason: string) => api<Data<ProviderSubscriptionDetail>>(`/catalogue/subscriptions/${id}/stop`, { method: "POST", body: { reason } }),
 };
 
 export const marketingApi = {

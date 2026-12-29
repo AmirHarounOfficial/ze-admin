@@ -118,6 +118,9 @@ import { ModulesPage } from "@/pages/catalogue/ModulesPage";
 import { CategoriesPage } from "@/pages/catalogue/CategoriesPage";
 import { ServicesPage } from "@/pages/catalogue/ServicesPage";
 import { PlansPage } from "@/pages/catalogue/PlansPage";
+import { PlanEditorPage } from "@/pages/catalogue/PlanEditorPage";
+import { SubscriptionsPage } from "@/pages/catalogue/SubscriptionsPage";
+import { SubscriptionDetailPage } from "@/pages/catalogue/SubscriptionDetailPage";
 import { CouponsPage } from "@/pages/marketing/CouponsPage";
 import { PushCampaignsPage } from "@/pages/marketing/PushCampaignsPage";
 import { ERPExpensesPage } from "@/pages/erp/ERPExpensesPage";
@@ -265,6 +268,10 @@ export const router = createBrowserRouter([
       { path: "catalogue/categories", element: <CategoriesPage /> },
       { path: "catalogue/services", element: <ServicesPage /> },
       { path: "catalogue/plans", element: <PlansPage /> },
+      { path: "catalogue/plans/new", element: <PlanEditorPage /> },
+      { path: "catalogue/plans/:id/edit", element: <PlanEditorPage /> },
+      { path: "catalogue/subscriptions", element: <SubscriptionsPage /> },
+      { path: "catalogue/subscriptions/:id", element: <SubscriptionDetailPage /> },
       { path: "marketing/coupons", element: <CouponsPage /> },
       { path: "marketing/campaigns", element: <PushCampaignsPage /> },
 
