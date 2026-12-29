@@ -34,7 +34,7 @@ export const PAGE_TITLES: Record<Page, string> = {
   "hrm-employees": "Employees", "hrm-departments": "Departments",
   "hrm-leaves": "Leave Requests", "hrm-settings": "Leave settings",
   "erp-expenses": "Expenses", "erp-suppliers": "Suppliers", "erp-equipment": "Equipment",
-  "catalogue-modules": "Modules", "catalogue-categories": "Categories", "catalogue-services": "Services", "catalogue-plans": "Provider plans",
+  "catalogue-modules": "Modules", "catalogue-categories": "Categories", "catalogue-services": "Services", "catalogue-plans": "Provider plans", "catalogue-subscriptions": "Subscriptions",
   coupons: "Coupons", "push-campaigns": "Push campaigns",
   "my-profile": "My Profile", "account-security": "Account Security",
 };
@@ -92,6 +92,7 @@ export const PAGE_URLS: Record<Page, string> = {
   "catalogue-categories": "/catalogue/categories",
   "catalogue-services":   "/catalogue/services",
   "catalogue-plans":      "/catalogue/plans",
+  "catalogue-subscriptions": "/catalogue/subscriptions",
   coupons:                "/marketing/coupons",
   "push-campaigns":       "/marketing/campaigns",
   "my-profile":         "/account/profile",
@@ -116,6 +117,8 @@ export function getPageFromPathname(pathname: string): Page {
   if (pathname.startsWith("/operations/property/listings/")) return "property";
   if (pathname.startsWith("/operations/restaurant/providers/")) return "restaurant";
   if (pathname.startsWith("/operations/salons/")) return "salons";
+  if (pathname.startsWith("/catalogue/plans/")) return "catalogue-plans";
+  if (pathname.startsWith("/catalogue/subscriptions/")) return "catalogue-subscriptions";
   if (pathname.startsWith("/operations/food-delivery/orders/")) return "food-delivery";
   if (pathname.startsWith("/operations/food-delivery/drivers/")) return "drivers";
   if (pathname.startsWith("/operations/roadside/captains/")) return "captains";
@@ -201,6 +204,7 @@ export const NAV_GROUPS: { group: string; items: NavItem[] }[] = [
       { label: "Categories",     icon: <FolderTree size={15} />,  page: "catalogue-categories" },
       { label: "Services",       icon: <Wrench size={15} />,      page: "catalogue-services" },
       { label: "Provider plans", icon: <BadgeCheck size={15} />,  page: "catalogue-plans" },
+      { label: "Subscriptions",  icon: <CreditCard size={15} />,  page: "catalogue-subscriptions" },
       { label: "Coupons",        icon: <TicketPercent size={15} />, page: "coupons" },
       { label: "Push campaigns", icon: <BellRing size={15} />,    page: "push-campaigns" },
     ],

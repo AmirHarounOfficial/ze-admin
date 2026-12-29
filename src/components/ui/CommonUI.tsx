@@ -74,6 +74,7 @@ export function StatusBadge({ status }: { status: string }) {
     paused: { bg: C.orangeLight, text: C.orange, label: "Bookings paused" },
     running: { bg: C.greenLight, text: C.greenText, label: "Running" },
     scheduled: { bg: C.blueLight, text: C.blueMid, label: "Scheduled" },
+    stopped: { bg: "#F1F5F9", text: C.textSecondary, label: "Stopped" },
     ended: { bg: "#F1F5F9", text: C.textSecondary, label: "Ended" },
     unpaid: { bg: C.orangeLight, text: C.orange, label: "Unpaid" },
     // Push campaigns

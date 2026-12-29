@@ -1,10 +1,12 @@
 // Columns of the CSV files that list pages can download.
 import { localized, codeLabel, verticalLabel, parseDate } from "./format";
 import type {
-  AuditEntry, CustomerSummary, HandymanSummary, LedgerBooking, MarketerSummary, MarketerWithdrawal, PaymentRow, ProviderPayout, ProviderSummary,
+  AuditEntry, CustomerSummary, HandymanSummary, LedgerBooking, MarketerSummary, MarketerWithdrawal, PaymentRow, ProviderPayout, ProviderSubscription, ProviderSummary,
   RefundRow, RoadsideCaptain, SalonBooking, SalonSummary,
 } from "./types";
 import { actionLabel } from "./permissions";
+import { t } from "@/i18n";
+import { PAYMENT_SOURCE } from "@/components/catalogue/subscriptions";
 
 type Cell = string | number | null | undefined;
 
@@ -109,6 +111,15 @@ export const auditCsv: CsvSheet<AuditEntry> = {
   columns: [
     ["ID", a => a.id], ["Date", a => when(a.created_at)], ["Admin", a => a.admin.name], ["Email", a => a.admin.email], ["Action", a => actionLabel(a.action)],
     ["Record type", a => a.subject_type], ["Record ID", a => a.subject_id], ["IP", a => a.ip],
+  ],
+};
+
+export const subscriptionsCsv: CsvSheet<ProviderSubscription> = {
+  name: "zetime-subscriptions",
+  columns: [
+    ["ID", s => s.id], ["Provider", s => s.provider?.name], ["Phone", s => s.provider?.phone], ["Plan", s => (s.plan ? localized(s.plan.name) : "")],
+    ["Status", s => code(s.state)], ["Started on", s => s.start_date], ["Ends on", s => s.end_date], ["Points", s => s.points], ["Used", s => s.used_points],
+    ["Amount with tax", s => s.fee], ["Payment", s => (s.payment_source ? t(PAYMENT_SOURCE[s.payment_source]) : code(s.payment_status))], ["Transaction", s => s.transaction_id], ["Bought", s => when(s.created_at)],
   ],
 };
 

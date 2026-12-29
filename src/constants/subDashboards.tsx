@@ -234,7 +234,7 @@ export const SUB_DASHBOARDS: SubDashboardConfig[] = [
     id: "catalogue",
     title: "Catalogue & Marketing",
     subtitle: "What the apps sell and promote",
-    description: "Modules, categories, services, provider plans, coupons and push campaigns.",
+    description: "Modules, categories, services, provider plans, subscriptions, coupons and push campaigns.",
     icon: <LayoutGrid size={18} />,
     color: "#7C3AED",
     bgColor: "rgba(124, 58, 237, 0.12)",
@@ -248,6 +248,7 @@ export const SUB_DASHBOARDS: SubDashboardConfig[] = [
           { label: "Categories",     icon: <FolderTree size={15} />, page: "catalogue-categories" },
           { label: "Services",       icon: <Wrench size={15} />,     page: "catalogue-services" },
           { label: "Provider plans", icon: <BadgeCheck size={15} />, page: "catalogue-plans" },
+          { label: "Subscriptions",  icon: <CreditCard size={15} />, page: "catalogue-subscriptions" },
         ],
       },
       {
@@ -380,6 +381,7 @@ const PAGE_TO_SUB_DASHBOARD: Record<Page, SubDashboardId> = {
   "catalogue-categories": "catalogue",
   "catalogue-services": "catalogue",
   "catalogue-plans": "catalogue",
+  "catalogue-subscriptions": "catalogue",
   coupons: "catalogue",
   "push-campaigns": "catalogue",
 
