@@ -22,7 +22,7 @@ const PERIODS: { key: BookingsPeriod; label: string }[] = [
   { key: "90d", label: "90 Days" },
 ];
 
-const VERTICALS: VerticalKey[] = ["services", "property", "food", "parcel", "restaurant"];
+const VERTICALS: VerticalKey[] = ["services", "property", "food", "parcel", "restaurant", "salon"];
 const GROUP_COLORS: Record<StatusGroup, string> = { active: C.blueMid, completed: C.green, cancelled: C.red };
 
 type Tab = "All bookings" | "Pipeline" | "GMV by vertical";
@@ -204,5 +204,5 @@ function GmvByVertical({ verticals, currency }: { verticals: BookingStatsVertica
 
 // Dictionary keys for the vertical names (translated by FilterSelect).
 function verticalLabelKey(v: VerticalKey): string {
-  return { services: "Services", property: "Property Rentals", food: "Food Delivery", parcel: "Parcel Delivery", restaurant: "Restaurant Bookings" }[v];
+  return { services: "Services", property: "Property Rentals", food: "Food Delivery", parcel: "Parcel Delivery", restaurant: "Restaurant Bookings", salon: "Beauty Salons" }[v];
 }

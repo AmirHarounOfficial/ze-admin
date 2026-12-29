@@ -20,6 +20,7 @@ export type Permission =
   | "dashboard.bookings.view"
   | "dashboard.bookings.status.manage"
   | "dashboard.bookings.floor_plans.manage"
+  | "dashboard.bookings.salons.manage"
   | "dashboard.finance.view"
   | "dashboard.finance.refunds.manage"
   | "dashboard.finance.payouts.manage"
@@ -66,7 +67,7 @@ export type LoginResult =
   | { requires_two_factor: false; access_token: string; token_type: "Bearer"; expires_in: number; admin: AdminProfile };
 
 // ── Overview ────────────────────────────────────────────────────────────
-export type VerticalKey = "services" | "property" | "food" | "parcel" | "restaurant";
+export type VerticalKey = "services" | "property" | "food" | "parcel" | "restaurant" | "salon";
 
 export interface Metric {
   value: number;
@@ -657,6 +658,8 @@ export interface TranslationEntry {
 export interface TranslationPage {
   data: TranslationEntry[];
   meta: Paginated<TranslationEntry>["meta"] & {
+    /** False: the server has no table for edits. */
+    ready: boolean;
     stats: { total: number; missing: number; overridden: number };
     groups: string[];
   };
@@ -871,6 +874,118 @@ export interface RestaurantSummary extends RestaurantRef {
   orders: { total: number; open: number; completed: number; gmv: number };
   rating: { average: number | null; count: number };
   created_at: string | null;
+}
+
+// ── Beauty salons ──────────────────────────────────────────────────────
+export type SalonType = "salon" | "freelance";
+export type SalonStatus = "active" | "inactive" | "paused" | "removed";
+export type SalonBookingStatus = "pending" | "confirmed" | "in_progress" | "completed" | "cancelled" | "no_show" | "rejected";
+export interface SalonRef { id: number; name: Localized | null }
+type SalonRating = { average: number | null; count: number };
+
+export interface SalonStats {
+  currency: string;
+  salons: { total: number; active: number; inactive: number; paused: number; featured: number; freelancers: number };
+  branches: number;
+  stylists: number;
+  services: number;
+  bookings: {
+    total: number; open: number; completed: number; cancelled: number; cancellation_rate: number | null;
+    today: number; upcoming: number; overdue_open: number; gmv: number;
+  };
+  pipeline: { status: SalonBookingStatus; group: StatusGroup; count: number }[];
+  queue_now: number;
+  rating: SalonRating;
+  options: (SalonRef & { type: SalonType })[];
+}
+
+export interface SalonSummary extends SalonRef {
+  type: SalonType;
+  provider: { id: number; name: string | null };
+  image_url: string | null;
+  city: string | null;
+  area: string | null;
+  phone: string | null;
+  service_place: "salon" | "home" | "both";
+  serves: ("men" | "women" | "kids")[];
+  status: SalonStatus;
+  is_active: boolean;
+  is_featured: boolean;
+  is_premium: boolean;
+  bookings_paused: boolean;
+  badge_label: string | null;
+  branches_count: number;
+  services_count: number;
+  stylists_count: number;
+  bookings: { total: number; open: number; completed: number; gmv: number };
+  rating: SalonRating;
+  created_at: string | null;
+}
+
+export interface SalonBranch {
+  id: number; name: Localized | null; is_main: boolean; is_active: boolean; bookings_paused: boolean; address: string | null; phone: string | null; lat: number; lng: number;
+  /** 0 = Sunday; no periods = closed. */
+  hours: { day: number; periods: { from: string; to: string }[] }[];
+}
+
+export interface SalonDetail extends SalonSummary {
+  description: Localized | null;
+  cover_url: string | null;
+  images: string[];
+  contact: { phone: string | null; whatsapp: string | null; email: string | null };
+  location: { address: string | null; lat: number | null; lng: number | null };
+  business: { activity_type: string | null; commercial_register: string | null; vat_number: string | null };
+  rules: {
+    auto_confirm: boolean; cancellation_hours: number; home_radius_km: number | null; free_radius_km: number;
+    fee_per_km: number | null; base_fee: number | null; home_min_order: number | null;
+  };
+  price_range: { min: number | null; max: number | null };
+  branches: SalonBranch[];
+  booking_statuses: { status: SalonBookingStatus; count: number }[];
+  queue_now: number;
+  favourites: number;
+}
+
+export interface SalonBooking {
+  id: number;
+  reference: string;
+  salon: SalonRef | null;
+  stylist: SalonRef | null;
+  customer: { id: number | null; name: string | null; phone: string | null } | null;
+  services: Localized[];
+  date: string;
+  start_time: string | null;
+  end_time: string | null;
+  place: "salon" | "home";
+  is_walk_in: boolean;
+  arrived: boolean;
+  amount: number | null;
+  status: SalonBookingStatus;
+  status_group: StatusGroup;
+  payment_status: string | null;
+  payment_method: string | null;
+  created_at: string | null;
+}
+
+export interface SalonService extends SalonRef {
+  salon: SalonRef; branch: SalonRef | null; category: SalonRef | null; image_url: string | null;
+  price: number; sale_price: number | null; duration_minutes: number; at_home: boolean; is_active: boolean;
+}
+
+export interface SalonStylist extends SalonRef {
+  title: Localized | null; salon: SalonRef; branch: SalonRef | null; specialty: SalonRef | null; image_url: string | null;
+  gender: "male" | "female"; rating: SalonRating; is_freelancer: boolean; is_featured: boolean; is_active: boolean;
+}
+
+export interface SalonCategory {
+  id: number; parent_id: number | null; slug: string; name_en: string; name_ar: string; description_en: string | null; description_ar: string | null;
+  audience: "men" | "women" | "kids" | null; sort_order: number; image_url: string | null; is_hidden: boolean; services_count: number;
+}
+
+export interface SalonOffer {
+  id: number; salon: SalonRef | null; service: SalonRef | null; title_en: string | null; title_ar: string; description_en: string | null; description_ar: string | null;
+  image_url: string | null; discount_percentage: number | null; starts_on: string | null; ends_on: string | null; sort_order: number; is_active: boolean;
+  status: "off" | "ended" | "scheduled" | "running";
 }
 
 export interface TablePosition { x: number; y: number; width: number; height: number; rotation: number }
@@ -1416,14 +1531,14 @@ export interface SecurityOverview {
 
 // ── Operations: maps, incidents, service quality ────────────────────────
 /** Booking verticals with home / car / roadside split out of "services". */
-export type OpsVertical = "home" | "car" | "roadside" | "services" | "property" | "food" | "parcel" | "restaurant";
+export type OpsVertical = "home" | "car" | "roadside" | "services" | "property" | "food" | "parcel" | "restaurant" | "salon";
 
 /** Where a map marker or incident opens in the dashboard. */
 export type OpsTarget =
   | { kind: "booking"; vertical: VerticalKey; id: number }
-  | { kind: "food_order" | "parcel" | "driver" | "captain" | "provider" | "restaurant" | "property" | "refund" | "ticket"; id: number };
+  | { kind: "food_order" | "parcel" | "driver" | "captain" | "provider" | "restaurant" | "salon" | "property" | "refund" | "ticket"; id: number };
 
-export type LiveLayerKey = "food_order" | "food_driver" | "service_booking" | "captain" | "parcel" | "property_stay" | "reservation";
+export type LiveLayerKey = "food_order" | "food_driver" | "service_booking" | "captain" | "parcel" | "property_stay" | "reservation" | "salon_booking";
 
 export interface LivePoint {
   key: string;
@@ -1461,7 +1576,7 @@ export type CoverageGrid = "city" | "district";
 export interface CoverageCell { key: string; lat: number; lng: number; total: number; by_vertical: Partial<Record<OpsVertical, number>> }
 
 export interface SupplyPoint {
-  kind: "provider_area" | "restaurant" | "property";
+  kind: "provider_area" | "restaurant" | "property" | "salon";
   id: number; lat: number; lng: number; name: string | null; city: string | null; target: OpsTarget;
 }
 
@@ -1478,7 +1593,7 @@ export interface CoverageMap {
 
 export type IncidentType =
   | "emergency_alert" | "unaccepted_food_order" | "late_food_order" | "stale_service_booking"
-  | "stale_property_booking" | "stale_reservation" | "stuck_parcel" | "pending_refund" | "support_waiting";
+  | "stale_property_booking" | "stale_reservation" | "stale_salon_booking" | "stuck_parcel" | "pending_refund" | "support_waiting";
 export type IncidentSeverity = "critical" | "high" | "moderate";
 
 export interface Incident {

@@ -8,7 +8,7 @@ import { t } from "@/i18n";
 import { BackBtn, InfoCard, InfoRow, StatusBadge, ModuleTag, TableWrapper, Th, Td } from "@/components/ui/CommonUI";
 import { ErrorBlock, LoadingBlock } from "@/components/ui/DataStates";
 import { bookingsApi } from "@/api/endpoints";
-import { codeLabel, dateTime, money, verticalLabel } from "@/api/format";
+import { codeLabel, date, dateTime, money, verticalLabel } from "@/api/format";
 import { useAuth } from "@/api/useAuth";
 import type { VerticalKey } from "@/api/types";
 import { ChangeStatusAction } from "./ChangeStatusAction";
@@ -46,7 +46,8 @@ export function BookingDetailView({ vertical, id, backTo, children, aside }: {
             </div>
             <div className="text-xs mt-0.5" style={{ color: C.textMuted }}>
               {t("Created")} {dateTime(b.created_at)}
-              {b.scheduled_for && <> · {t("Scheduled for")} {dateTime(b.scheduled_for)}</>}
+              {/* Only parcels are scheduled to a time here; the others are a day, and their time is in the details. */}
+              {b.scheduled_for && <> · {t("Scheduled for")} {vertical === "parcel" ? dateTime(b.scheduled_for) : date(b.scheduled_for)}</>}
             </div>
           </div>
         </div>

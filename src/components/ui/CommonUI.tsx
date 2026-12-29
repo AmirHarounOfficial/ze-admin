@@ -70,6 +70,12 @@ export function StatusBadge({ status }: { status: string }) {
     hidden:            { bg: "#F1F5F9",     text: C.textSecondary, label: "Hidden" },
     inactive:          { bg: "#F1F5F9",     text: C.textSecondary, label: "Inactive" },
     removed:           { bg: C.redLight,    text: C.red,       label: "Removed" },
+    // Beauty salons and their offers
+    paused: { bg: C.orangeLight, text: C.orange, label: "Bookings paused" },
+    running: { bg: C.greenLight, text: C.greenText, label: "Running" },
+    scheduled: { bg: C.blueLight, text: C.blueMid, label: "Scheduled" },
+    ended: { bg: "#F1F5F9", text: C.textSecondary, label: "Ended" },
+    unpaid: { bg: C.orangeLight, text: C.orange, label: "Unpaid" },
     // Push campaigns
     queued:            { bg: C.orangeLight, text: C.orange,    label: "Waiting to be sent" },
     sending:           { bg: C.blueLight,   text: C.blueMid,   label: "Sending" },

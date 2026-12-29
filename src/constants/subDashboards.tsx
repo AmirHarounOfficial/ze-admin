@@ -1,7 +1,7 @@
 import React from "react";
 import {
   BadgeCheck, BellRing, FolderTree, LayoutGrid, TicketPercent, Receipt, Laptop, LayoutDashboard, Map, Navigation, Users, Building2, ShieldCheck, UserCog, HardHat, Bike,
-  Home, Wrench, Car, UtensilsCrossed, Pizza, Package, Truck, CreditCard, Wallet, Calculator,
+  Home, Wrench, Car, UtensilsCrossed, Scissors, Pizza, Package, Truck, CreditCard, Wallet, Calculator,
   Megaphone, FileBarChart2, Ticket, MessageSquare, Star, FileText, User, Calendar,
   Layers, Settings, KeyRound, Plug, ScrollText, Users2,
   CalendarCheck2, Briefcase, LifeBuoy, Shield, ShieldAlert, BarChart3, Gauge, Award
@@ -83,6 +83,7 @@ export const SUB_DASHBOARDS: SubDashboardConfig[] = [
         group: "Hospitality & Bookings",
         items: [
           { label: "Restaurant Booking", icon: <UtensilsCrossed size={15} />, page: "restaurant" },
+          { label: "Beauty Salons",      icon: <Scissors size={15} />,        page: "salons" },
           { label: "Property Rentals",   icon: <Home size={15} />,            page: "property" },
         ],
       },
@@ -341,6 +342,7 @@ const PAGE_TO_SUB_DASHBOARD: Record<Page, SubDashboardId> = {
   "bookings-quality": "bookings",
 
   restaurant: "bookings",
+  salons: "bookings",
   property: "bookings",
   "home-services": "bookings",
   "car-services": "bookings",
@@ -420,6 +422,7 @@ export function getSubDashboardForPath(pathname: string): SubDashboardConfig {
   if (
     pathname.startsWith("/operations/property") ||
     pathname.startsWith("/operations/restaurant") ||
+    pathname.startsWith("/operations/salons") ||
     pathname.startsWith("/operations/food-delivery") ||
     pathname.startsWith("/operations/roadside") ||
     pathname.startsWith("/operations/home-services") ||

@@ -2,7 +2,7 @@
 import { localized, codeLabel, verticalLabel, parseDate } from "./format";
 import type {
   AuditEntry, CustomerSummary, HandymanSummary, LedgerBooking, MarketerSummary, MarketerWithdrawal, PaymentRow, ProviderPayout, ProviderSummary,
-  RefundRow, RoadsideCaptain,
+  RefundRow, RoadsideCaptain, SalonBooking, SalonSummary,
 } from "./types";
 import { actionLabel } from "./permissions";
 
@@ -109,5 +109,24 @@ export const auditCsv: CsvSheet<AuditEntry> = {
   columns: [
     ["ID", a => a.id], ["Date", a => when(a.created_at)], ["Admin", a => a.admin.name], ["Email", a => a.admin.email], ["Action", a => actionLabel(a.action)],
     ["Record type", a => a.subject_type], ["Record ID", a => a.subject_id], ["IP", a => a.ip],
+  ],
+};
+
+export const salonsCsv: CsvSheet<SalonSummary> = {
+  name: "zetime-salons",
+  columns: [
+    ["ID", s => s.id], ["Name", s => localized(s.name)], ["Type", s => code(s.type)], ["Provider", s => s.provider.name], ["City", s => s.city], ["Phone", s => s.phone],
+    ["Branches", s => s.branches_count], ["Services", s => s.services_count], ["Team", s => s.stylists_count], ["Bookings", s => s.bookings.total],
+    ["Completed value", s => s.bookings.gmv], ["Rating", s => s.rating.average], ["Status", s => code(s.status)], ["Joined", s => when(s.created_at)],
+  ],
+};
+
+export const salonBookingsCsv: CsvSheet<SalonBooking> = {
+  name: "zetime-salon-bookings",
+  columns: [
+    ["Reference", b => b.reference], ["Salon", b => (b.salon ? localized(b.salon.name) : "")], ["Stylist", b => (b.stylist ? localized(b.stylist.name) : "")],
+    ["Customer", b => b.customer?.name], ["Phone", b => b.customer?.phone], ["Services", b => b.services.map(s => localized(s)).join(" + ")],
+    ["Date", b => b.date], ["Time", b => b.start_time], ["Place", b => code(b.place)], ["Amount", b => b.amount], ["Status", b => code(b.status)],
+    ["Payment status", b => code(b.payment_status)], ["Method", b => code(b.payment_method)], ["Created", b => when(b.created_at)],
   ],
 };

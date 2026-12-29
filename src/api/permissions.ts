@@ -14,6 +14,7 @@ export const PERMISSION_LABELS: Record<Permission, string> = {
   "dashboard.bookings.view": "View bookings across all verticals",
   "dashboard.bookings.status.manage": "Change booking statuses",
   "dashboard.bookings.floor_plans.manage": "Arrange tables in restaurant floor plans",
+  "dashboard.bookings.salons.manage": "Turn salons, their services and stylists on or off, and write offers",
   "dashboard.finance.view": "View finance: payments, refunds, payouts, reports",
   "dashboard.finance.refunds.manage": "Approve or reject refunds",
   "dashboard.finance.payouts.manage": "Process provider and marketer payouts",
@@ -56,6 +57,16 @@ export function permissionArea(p: string): string {
 }
 
 const ACTION_LABELS: Record<string, string> = {
+  "salon.update": "Changed a salon",
+  "salon_service.update": "Turned a salon service on or off",
+  "salon_stylist.update": "Changed a stylist",
+  "salon_category.create": "Created a beauty category",
+  "salon_category.update": "Edited a beauty category",
+  "salon_category.hide": "Hid a beauty category",
+  "salon_category.restore": "Showed a beauty category",
+  "salon_offer.create": "Created a salon offer",
+  "salon_offer.update": "Edited a salon offer",
+  "salon_offer.delete": "Deleted a salon offer",
   "coupon.create": "Created a coupon",
   "coupon.update": "Edited a coupon",
   "coupon.delete": "Deleted a coupon",

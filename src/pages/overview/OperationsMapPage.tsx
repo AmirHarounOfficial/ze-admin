@@ -29,6 +29,7 @@ const SUPPLY: Record<SupplyPoint["kind"], { label: string; color: string }> = {
   provider_area: { label: "Provider service areas", color: "#0F172A" },
   restaurant: { label: "Restaurants", color: "#b45309" },
   property: { label: "Property listings", color: "#db2777" },
+  salon: { label: "Beauty Salons", color: "#c026d3" },
 };
 
 type VerticalFilter = "all" | OpsVertical;
