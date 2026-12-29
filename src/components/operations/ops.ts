@@ -15,6 +15,7 @@ export const OPS_VERTICALS: Record<OpsVertical, { label: string; color: string }
   parcel: { label: "Parcel Delivery", color: "#7C3AED" },
   property: { label: "Property Rentals", color: "#db2777" },
   restaurant: { label: "Restaurant Bookings", color: "#b45309" },
+  salon: { label: "Beauty Salons", color: "#c026d3" },
 };
 
 export function opsVerticalLabel(v: OpsVertical | null | undefined): string {
@@ -36,6 +37,7 @@ export function targetPath(target: OpsTarget | null | undefined): string | null 
     case "captain": return `/operations/roadside/captains/${target.id}`;
     case "provider": return `/providers/registry/${target.id}`;
     case "restaurant": return `/operations/restaurant/providers/${target.id}`;
+    case "salon": return `/operations/salons/${target.id}`;
     case "property": return `/operations/property/listings/${target.id}`;
     case "refund": return "/financial/transactions";
     case "ticket": return `/support/tickets/${target.id}`;

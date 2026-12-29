@@ -7,7 +7,7 @@ import type {
   ReviewStats, SupportStats, SupportTicket, TicketDetail, TicketStatus, TranslationEntry, TranslationPage, CustomerDetail, CustomerSummary, LoginResult, OverviewSummary, Paginated,
   ProviderDetail, ProviderDocument, ProviderStats, ProviderStatus, ProviderSummary, TrendPoint, WalletTransaction,
   HandymanDetail, HandymanStats, HandymanSummary, ServiceBooking, ServiceModuleKey, ServiceModulePeriod, ServiceModuleStats,
-  FoodDeliveryStats, FoodDriver, FoodDriverStatus, FoodOrder, FoodOrderStatus, FoodOrderTracking, Reservation, ReservationStatus,
+  FoodDeliveryStats, FoodDriver, FoodDriverStatus, FoodOrder, FoodOrderStatus, FoodOrderTracking, Reservation, SalonBooking, SalonBookingStatus, SalonCategory, SalonDetail, SalonOffer, SalonService, SalonStats, SalonStatus, SalonStylist, SalonSummary, SalonType, ReservationStatus,
   RestaurantDetail, RestaurantStats, RestaurantStatus, RestaurantSummary,
   ParcelStats, ParcelBooking, ParcelBookingDetail, ParcelStatus, PropertyStats, PropertySummary, PropertyDetail, PropertyBooking,
   PropertyBookingStatus, PropertyListingStatus, OccupancyPeriod, RoadsideCaptain, RoadsideCaptainDetail, RoadsideCaptainStats,
@@ -419,6 +419,41 @@ export const restaurantsApi = {
   reservations: (params: ReservationListParams) => api<Paginated<Reservation>>("/restaurants/reservations", { query: { ...params } }),
   saveLayout: (hallId: number, items: ({ table_id: number } & TablePosition)[]) =>
     api<Data<{ layout_status: string }>>(`/restaurants/halls/${hallId}/layout`, { method: "PUT", body: { items } }),
+};
+
+// ── Beauty salons ───────────────────────────────────────────────────────
+export interface SalonBookingListParams {
+  salon_id?: number; status?: SalonBookingStatus; status_group?: StatusGroup; when?: "upcoming" | "past"; place?: "salon" | "home";
+  search?: string; date_from?: string; date_to?: string; page?: number; per_page?: number;
+}
+type SalonItemParams = { salon_id?: number; category_id?: number; status?: "on" | "off"; search?: string; page?: number; per_page?: number };
+export type SalonChanges = Partial<Pick<SalonSummary, "is_active" | "is_featured" | "is_premium" | "bookings_paused" | "badge_label">> & { reason?: string };
+type SalonCategoryInput = Pick<SalonCategory, "parent_id" | "name_en" | "name_ar" | "description_en" | "description_ar" | "audience" | "sort_order"> & { image: File | null };
+type SalonOfferInput = Pick<SalonOffer, "title_en" | "title_ar" | "description_en" | "description_ar" | "discount_percentage" | "starts_on" | "ends_on" | "is_active" | "sort_order">
+  & { salon_id: number | null; service_id: number | null; image: File | null };
+
+export const salonsApi = {
+  stats: () => api<Data<SalonStats>>("/salons/stats").then(r => r.data),
+  list: (params: { type?: SalonType; status?: SalonStatus; featured?: 1; search?: string; sort?: "newest" | "oldest" | "name" | "bookings" | "rating"; page?: number; per_page?: number }) =>
+    api<Paginated<SalonSummary>>("/salons", { query: { ...params } }),
+  get: (id: number | string) => api<Data<SalonDetail>>(`/salons/${id}`).then(r => r.data),
+  save: (id: number, body: SalonChanges) => api<Data<SalonDetail>>(`/salons/${id}`, { method: "PUT", body }),
+  bookings: (params: SalonBookingListParams) => api<Paginated<SalonBooking>>("/salons/bookings", { query: { ...params } }),
+
+  services: (params: SalonItemParams) => api<Paginated<SalonService>>("/salons/services", { query: { ...params } }),
+  saveService: (id: number, body: { is_active: boolean; reason: string }) => api<Data<SalonService>>(`/salons/services/${id}`, { method: "PUT", body }),
+  stylists: (params: Omit<SalonItemParams, "category_id">) => api<Paginated<SalonStylist>>("/salons/stylists", { query: { ...params } }),
+  saveStylist: (id: number, body: { is_active?: boolean; is_featured?: boolean; reason?: string }) =>
+    api<Data<SalonStylist>>(`/salons/stylists/${id}`, { method: "PUT", body }),
+
+  categories: () => api<Data<SalonCategory[]>>("/salons/categories").then(r => r.data),
+  saveCategory: (id: number | null, input: SalonCategoryInput) =>
+    api<Data<SalonCategory>>(id ? `/salons/categories/${id}` : "/salons/categories", { method: "POST", body: formOf(input) }),
+  setCategoryHidden: (id: number, hidden: boolean) => api<Data<SalonCategory>>(`/salons/categories/${id}/${hidden ? "hide" : "restore"}`, { method: "POST" }),
+
+  offers: () => api<Data<SalonOffer[]>>("/salons/offers").then(r => r.data),
+  saveOffer: (id: number | null, input: SalonOfferInput) => api<Data<SalonOffer>>(id ? `/salons/offers/${id}` : "/salons/offers", { method: "POST", body: formOf(input) }),
+  deleteOffer: (id: number) => api<Data<{ deleted: boolean }>>(`/salons/offers/${id}`, { method: "DELETE" }),
 };
 
 // ── Parcel delivery, property rentals & roadside ────────────────────────

@@ -111,7 +111,7 @@ export function ChangeStatusAction({ vertical, id, customerId }: { vertical: Ver
 
               {chosen && (
                 <div className="space-y-2 text-xs rounded-lg px-3 py-2.5" style={{ background: C.bg }}>
-                  <RefundLine refund={chosen.refund} customerId={customerId} />
+                  <RefundLine refund={chosen.refund} customerId={customerId} vertical={vertical} />
                   <NotifyLine move={chosen} />
                 </div>
               )}
@@ -152,7 +152,7 @@ function MoveOption({ move, selected, onSelect }: { move: BookingStatusMove; sel
   );
 }
 
-function RefundLine({ refund, customerId }: { refund: BookingStatusRefund | null; customerId: number | null }) {
+function RefundLine({ refund, customerId, vertical }: { refund: BookingStatusRefund | null; customerId: number | null; vertical: VerticalKey }) {
   const icon = <Wallet size={13} className="shrink-0 mt-0.5" />;
   if (!refund) {
     return <div className="flex items-start gap-1.5" style={{ color: C.textSecondary }}>{icon}{t("No refund for this change.")}</div>;
@@ -171,7 +171,9 @@ function RefundLine({ refund, customerId }: { refund: BookingStatusRefund | null
   }
   const text: Record<string, string> = {
     no_payment: "No payment recorded — no refund.",
-    not_tracked: "Food orders keep no payment record, so nothing is refunded automatically. If you know the customer was charged, credit their wallet from the customer page.",
+    not_tracked: vertical === "salon"
+      ? "Salon bookings only carry a “paid” mark that the app sets, so nothing is refunded automatically. If you know the customer was charged, credit their wallet from the customer page."
+      : "Food orders keep no payment record, so nothing is refunded automatically. If you know the customer was charged, credit their wallet from the customer page.",
     no_customer_account: "Guest booking without a customer account — no wallet to refund.",
     currency_mismatch: "The booking isn't in EGP, so it can't be refunded to the wallet automatically.",
     nothing_to_refund: "Nothing left to refund for this booking.",

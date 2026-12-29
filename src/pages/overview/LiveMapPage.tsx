@@ -25,6 +25,7 @@ const LAYERS: Record<LiveLayerKey, { label: string; unit?: boolean }> = {
   parcel: { label: "Parcels" },
   property_stay: { label: "Stays in progress" },
   reservation: { label: "Today's reservations" },
+  salon_booking: { label: "Today's salon appointments" },
 };
 
 const ROLE_LABELS: Record<string, string> = { driver: "Driver", provider: "Provider", captain: "Captain" };
@@ -228,7 +229,7 @@ export function LiveMapPage() {
 }
 
 function Legend() {
-  const items: [string, string][] = [["food", "Food Delivery"], ["home", "Home Services"], ["car", "Car Services"], ["roadside", "Roadside Rescue"], ["parcel", "Parcel Delivery"], ["property", "Property Rentals"], ["restaurant", "Restaurant Bookings"]];
+  const items: [string, string][] = [["food", "Food Delivery"], ["home", "Home Services"], ["car", "Car Services"], ["roadside", "Roadside Rescue"], ["parcel", "Parcel Delivery"], ["property", "Property Rentals"], ["restaurant", "Restaurant Bookings"], ["salon", "Beauty Salons"]];
   return (
     <div className="absolute bottom-3.5 start-3.5 z-[1000] px-3 py-2 rounded-xl border shadow-md text-[10px] space-y-1"
       style={{ background: `${C.card}E6`, borderColor: C.border, color: C.textSecondary }}>

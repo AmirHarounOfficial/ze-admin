@@ -25,6 +25,7 @@ const TYPES: Record<IncidentType, { label: string; rule: string; threshold?: str
   stale_service_booking: { label: "Service booking past its date", rule: "Home, car or roadside booking still open after its visit date." },
   stale_property_booking: { label: "Stay not closed", rule: "Still pending or confirmed after check-in, or checked in after check-out." },
   stale_reservation: { label: "Reservation past its date", rule: "Table reservation still open after its date." },
+  stale_salon_booking: { label: "Salon appointment past its date", rule: "Beauty salon appointment still open after its date." },
   stuck_parcel: { label: "Stuck parcel", rule: "Open parcel with no status change for {n} min.", threshold: "stuck_parcel" },
   pending_refund: { label: "Refund waiting", rule: "Refund request pending for more than {n} min.", threshold: "pending_refund" },
   support_waiting: { label: "Customer waiting on support", rule: "Open ticket whose last message is the customer's, unanswered for {n} min.", threshold: "support_waiting" },

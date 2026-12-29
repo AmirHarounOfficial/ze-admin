@@ -4,7 +4,7 @@ import {
   Receipt, Laptop, LayoutDashboard, Map, Navigation, Users, Building2, ShieldCheck, UserCog, HardHat, Bike,
   Home, Wrench, Car, UtensilsCrossed, Pizza, Package, Truck, CreditCard, Wallet, Calculator,
   Megaphone, FileBarChart2, Ticket, MessageSquare, Star, FileText, Globe, User, Calendar,
-  Layers, Settings, KeyRound, Plug, ScrollText, Users2, ShieldAlert,
+  Layers, Scissors, Settings, KeyRound, Plug, ScrollText, Users2, ShieldAlert,
 } from "lucide-react";
 import { Page, NavItem } from "@/types";
 
@@ -16,7 +16,7 @@ export const PAGE_TITLES: Record<Page, string> = {
   handyman: "Handyman Staff List", drivers: "Delivery Drivers", captains: "Road Captains",
   property: "Property Rentals",
   "home-services": "Home Services Control", "car-services": "Car Services Control",
-  restaurant: "Restaurant Booking", "food-delivery": "Food Delivery Fleet",
+  restaurant: "Restaurant Booking", salons: "Beauty Salons", "food-delivery": "Food Delivery Fleet",
   "parcel-delivery": "Parcel Delivery Network", roadside: "Roadside & Assistance",
   "bookings-command": "Bookings Command Center", "bookings-quality": "Service Quality Scoreboard",
   transactions: "Transaction Ledger", payouts: "Payouts & Withdrawals",
@@ -56,6 +56,7 @@ export const PAGE_URLS: Record<Page, string> = {
   "home-services":      "/operations/home-services",
   "car-services":       "/operations/car-services",
   restaurant:           "/operations/restaurant",
+  salons:               "/operations/salons",
   "food-delivery":      "/operations/food-delivery",
   "parcel-delivery":    "/operations/parcel-delivery",
   roadside:             "/operations/roadside",
@@ -104,7 +105,7 @@ export const URL_TO_PAGE = Object.fromEntries(
 export function getPageFromPathname(pathname: string): Page {
   if (URL_TO_PAGE[pathname]) return URL_TO_PAGE[pathname];
   if (pathname.startsWith("/customers/")) return "customers";
-  if (/^\/bookings\/(services|property|food|parcel|restaurant)\//.test(pathname)) return "bookings-command";
+  if (/^\/bookings\/(services|property|food|parcel|restaurant|salon)\//.test(pathname)) return "bookings-command";
   if (pathname.startsWith("/providers/queue/")) return "providers-queue";
   if (pathname.startsWith("/providers/registry/")) return "providers-registry";
   if (pathname.startsWith("/providers/workforce")) return "providers-workforce";
@@ -114,6 +115,7 @@ export function getPageFromPathname(pathname: string): Page {
   if (pathname.startsWith("/staff/captains/")) return "captains";
   if (pathname.startsWith("/operations/property/listings/")) return "property";
   if (pathname.startsWith("/operations/restaurant/providers/")) return "restaurant";
+  if (pathname.startsWith("/operations/salons/")) return "salons";
   if (pathname.startsWith("/operations/food-delivery/orders/")) return "food-delivery";
   if (pathname.startsWith("/operations/food-delivery/drivers/")) return "drivers";
   if (pathname.startsWith("/operations/roadside/captains/")) return "captains";
@@ -174,6 +176,7 @@ export const NAV_GROUPS: { group: string; items: NavItem[] }[] = [
       { label: "Home Services",      icon: <Wrench size={15} />,          page: "home-services" },
       { label: "Car Services",       icon: <Car size={15} />,             page: "car-services" },
       { label: "Restaurant Booking", icon: <UtensilsCrossed size={15} />, page: "restaurant" },
+      { label: "Beauty Salons",      icon: <Scissors size={15} />,        page: "salons" },
       { label: "Food Delivery",      icon: <Pizza size={15} />,           page: "food-delivery" },
       { label: "Parcel Delivery",    icon: <Package size={15} />,         page: "parcel-delivery" },
       { label: "Roadside & Assist",  icon: <Truck size={15} />,           page: "roadside" },

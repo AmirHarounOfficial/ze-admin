@@ -3,7 +3,7 @@ import React from "react";
 export type Page =
   | "overview" | "map" | "live-map" | "incidents" | "customers" | "providers-queue" | "providers-registry"
   | "providers-workforce" | "providers-compliance"
-  | "handyman" | "drivers" | "captains" | "property" | "restaurant" | "food-delivery" | "roadside"
+  | "handyman" | "drivers" | "captains" | "property" | "restaurant" | "salons" | "food-delivery" | "roadside"
   | "home-services" | "car-services" | "parcel-delivery"
   | "bookings-command" | "bookings-quality"
   | "transactions" | "payouts" | "commissions" | "marketers" | "reports"

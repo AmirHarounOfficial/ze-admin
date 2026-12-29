@@ -3,7 +3,7 @@ import { Navigate, useParams } from "react-router";
 import { BookingDetailView } from "@/components/bookings/BookingDetailView";
 import type { VerticalKey } from "@/api/types";
 
-const VERTICALS: VerticalKey[] = ["services", "property", "food", "parcel", "restaurant"];
+const VERTICALS: VerticalKey[] = ["services", "property", "food", "parcel", "restaurant", "salon"];
 
 export function BookingDetailPage() {
   const { vertical = "", id = "" } = useParams();

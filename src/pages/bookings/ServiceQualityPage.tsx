@@ -114,7 +114,7 @@ function VerticalsTab({ d }: { d: ServiceQuality }) {
                 <Td right mono>{num(v.open)}</Td>
                 <Td right mono>{pct(v.completion_rate)}</Td>
                 <Td right mono><span style={{ color: (v.cancellation_rate ?? 0) >= 20 ? C.red : undefined }}>{pct(v.cancellation_rate)}</span> <span style={{ color: C.textMuted }}>({num(v.cancelled)})</span></Td>
-                <Td right mono>{v.key === "restaurant" || v.key === "property" ? `${pct(v.no_show_rate)} (${num(v.no_show)})` : "—"}</Td>
+                <Td right mono>{v.key === "restaurant" || v.key === "salon" || v.key === "property" ? `${pct(v.no_show_rate)} (${num(v.no_show)})` : "—"}</Td>
                 <Td right mono>{v.rating.count ? `${stars(v.rating.average)} (${num(v.rating.count)})` : "—"}</Td>
               </tr>
             ))}

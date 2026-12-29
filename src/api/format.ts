@@ -79,6 +79,7 @@ const VERTICAL_LABELS: Record<VerticalKey, string> = {
   food: "Food Delivery",
   parcel: "Parcel Delivery",
   restaurant: "Restaurant Bookings",
+  salon: "Beauty Salons",
 };
 
 export function verticalLabel(key: VerticalKey): string {
@@ -91,6 +92,7 @@ export const VERTICAL_COLORS: Record<VerticalKey, string> = {
   food: "#DB8C00",
   parcel: "#06854d",
   restaurant: "#EF4444",
+  salon: "#DB2777",
 };
 
 const CODE_LABELS: Record<string, string> = {

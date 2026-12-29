@@ -20,7 +20,7 @@ type Filter = "all" | "missing" | "overridden";
 
 export function TranslationsPage() {
   const { can } = useAuth();
-  const canEdit = can("dashboard.content.translations.manage");
+  const mayEdit = can("dashboard.content.translations.manage");
   const [filter, setFilter] = useState<Filter>("all");
   const [group, setGroup] = useState("");
   const [search, setSearch] = useState("");
@@ -30,6 +30,7 @@ export function TranslationsPage() {
   const params = { filter, group: group || undefined, search: debounced.trim() || undefined, page, per_page: 50 };
   const list = useQuery({ queryKey: ["content", "translations", params], queryFn: () => contentApi.translations(params), placeholderData: keepPreviousData });
   const meta = list.data?.meta;
+  const canEdit = mayEdit && meta?.ready !== false;
 
   return (
     <div className="space-y-4">
@@ -38,6 +39,12 @@ export function TranslationsPage() {
         <Stat label={t("Missing Arabic")} value={meta ? num(meta.stats.missing) : "—"} color={C.orange} />
         <Stat label={t("Edited here")} value={meta ? num(meta.stats.overridden) : "—"} color={C.blueMid} />
       </div>
+
+      {meta?.ready === false && (
+        <div className="text-xs px-3 py-2.5 rounded-lg" style={{ background: C.orangeLight, color: C.orange }}>
+          {t("You can read the texts but not edit them: the language_lines table is missing on the server.")}
+        </div>
+      )}
 
       <div className="flex items-start gap-2 text-xs px-3 py-2 rounded-lg" style={{ background: C.blueLight, color: C.blueMid }}>
         <Info size={13} className="mt-0.5 shrink-0" />

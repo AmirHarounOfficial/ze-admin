@@ -39,6 +39,10 @@ import { PropertyDetailPage } from "@/pages/property/PropertyDetailPage";
 import { RestaurantPage } from "@/pages/restaurant/RestaurantPage";
 import { RestaurantDetailPage } from "@/pages/restaurant/RestaurantDetailPage";
 
+// Beauty salons
+import { SalonsPage } from "@/pages/salons/SalonsPage";
+import { SalonDetailPage } from "@/pages/salons/SalonDetailPage";
+
 // Food Delivery
 import { FoodDeliveryPage } from "@/pages/food-delivery/FoodDeliveryPage";
 import { OrderTrackPage } from "@/pages/food-delivery/OrderTrackPage";
@@ -193,6 +197,9 @@ export const router = createBrowserRouter([
       // Restaurant
       { path: "operations/restaurant", element: <RestaurantPage /> },
       { path: "operations/restaurant/providers/:id", element: <RestaurantDetailPage /> },
+      // Beauty salons
+      { path: "operations/salons", element: <SalonsPage /> },
+      { path: "operations/salons/:id", element: <SalonDetailPage /> },
 
       // Food Delivery
       { path: "operations/food-delivery", element: <FoodDeliveryPage /> },
