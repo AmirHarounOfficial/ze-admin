@@ -3,7 +3,7 @@ import React, { useState } from "react";
 import { useNavigate, useOutletContext, useSearchParams } from "react-router";
 import { keepPreviousData, useMutation, useQuery } from "@tanstack/react-query";
 import { Download, Paperclip, Plus, SlidersHorizontal } from "lucide-react";
-import { C, _lang } from "@/theme";
+import { C } from "@/theme";
 import { t } from "@/i18n";
 import { RootCtx } from "@/types";
 import { IconBtn, OutlineBtn, PrimaryBtn, SearchBar, SkeletonRow, Stat, StatusBadge, TableWrapper, Td, Th } from "@/components/ui/CommonUI";
@@ -18,7 +18,7 @@ import { erpApi, type ErpExpenseFilters } from "@/api/endpoints";
 import { saveCsv } from "@/api/csv";
 import { useAuth } from "@/api/useAuth";
 import { useDebounced } from "@/api/useDebounced";
-import { money } from "@/api/format";
+import { locale, money } from "@/api/format";
 import type { ErpExpense, ExpenseCategory, ExpenseFilterStatus } from "@/api/types";
 
 const selectCls = "px-3 py-2 rounded-lg border text-xs font-medium outline-none max-w-48";
@@ -141,7 +141,7 @@ function YearSummary() {
   if (q.isError) return <ErrorBlock error={q.error} onRetry={() => q.refetch()} />;
   const s = q.data;
   const now = new Date().getFullYear();
-  const month = (n: number) => new Intl.DateTimeFormat(_lang === "ar" ? "ar-EG" : "en", { month: "long" }).format(new Date(2026, n - 1, 15));
+  const month = (n: number) => new Intl.DateTimeFormat(locale(), { month: "long" }).format(new Date(2026, n - 1, 15));
   return (
     <>
       <div className="flex items-center gap-3">

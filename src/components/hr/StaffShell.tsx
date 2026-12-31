@@ -1,4 +1,4 @@
-// Layout of the staff area: a plain phone-first page with language and theme switches. Not the admin shell.
+// Layout of the staff area and the public support form: a plain phone-first page with language and theme switches. Not the admin shell.
 import React, { useState } from "react";
 import { LogOut, Moon, RefreshCw, Sun, AlertCircle } from "lucide-react";
 import { C, _dark, _lang, applyTheme, setDark, setLang } from "@/theme";
@@ -6,7 +6,7 @@ import { t } from "@/i18n";
 import { ImageWithFallback } from "@/app/components/figma/ImageWithFallback";
 import zeTimeLogo from "@/imports/ZETIME_Logo_Symbol.png";
 
-export function StaffShell({ children, onSignOut }: { children: React.ReactNode; onSignOut?: () => void }) {
+export function StaffShell({ children, onSignOut, title = "ZeTime staff" }: { children: React.ReactNode; onSignOut?: () => void; title?: string }) {
   const [, setVersion] = useState(0);
   const change = (fn: () => void) => () => { fn(); applyTheme(); setVersion(v => v + 1); };
   const btn = "h-10 min-w-10 px-2.5 rounded-lg border text-xs font-semibold inline-flex items-center justify-center gap-1.5";
@@ -17,7 +17,7 @@ export function StaffShell({ children, onSignOut }: { children: React.ReactNode;
       <header className="border-b" style={{ background: C.card, borderColor: C.border }}>
         <div className="max-w-2xl mx-auto px-4 py-3 flex items-center gap-2">
           <ImageWithFallback src={zeTimeLogo} alt="ZeTime" className="w-8 h-8 object-contain" />
-          <span className="flex-1 text-sm font-bold" style={{ color: C.textPrimary }}>{t("ZeTime staff")}</span>
+          <span className="flex-1 text-sm font-bold" style={{ color: C.textPrimary }}>{t(title)}</span>
           <button className={btn} style={style} onClick={change(() => setLang(_lang === "ar" ? "en" : "ar"))} lang={_lang === "ar" ? "en" : "ar"}>{_lang === "ar" ? "English" : "العربية"}</button>
           <button className={btn} style={style} onClick={change(() => setDark(!_dark))} aria-label={t(_dark ? "Light mode" : "Dark mode")}>{_dark ? <Sun size={16} /> : <Moon size={16} />}</button>
           {onSignOut && <button className={btn} style={style} onClick={onSignOut} aria-label={t("Sign out")}><LogOut size={16} className="rtl:rotate-180" /></button>}

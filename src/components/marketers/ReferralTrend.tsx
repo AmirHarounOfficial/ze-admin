@@ -1,14 +1,14 @@
 // Monthly attributed subscribers (bars) with the commission they earned, used on the
 // marketer detail and affiliate engine pages.
 import React from "react";
-import { C, _lang } from "@/theme";
+import { C } from "@/theme";
 import { t } from "@/i18n";
-import { money, num } from "@/api/format";
+import { locale, money, num } from "@/api/format";
 import type { MarketerTrendPoint } from "@/api/types";
 
 function monthLabel(ym: string): string {
   const [y, m] = ym.split("-").map(Number);
-  return new Date(y, m - 1, 1).toLocaleDateString(_lang === "ar" ? "ar-EG" : "en-US", { month: "short" });
+  return new Date(y, m - 1, 1).toLocaleDateString(locale(), { month: "short" });
 }
 
 export function ReferralTrend({ points, currency }: { points: MarketerTrendPoint[]; currency: string }) {

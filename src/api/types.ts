@@ -533,12 +533,26 @@ export interface SupportPerson {
   image_url: string | null;
 }
 
+/** What the sender filled in on the support form. Only "customer", "provider" and "driver" were checked with the app's token. */
+export interface SupportRequestInfo {
+  requester_type: "customer" | "provider" | "driver" | "guest";
+  requester_id: number | null;
+  name: string;
+  phone: string | null;
+  email: string | null;
+  category: "booking" | "payment" | "account" | "technical" | "other";
+  booking_reference: string | null;
+}
+
 export interface SupportTicket {
   id: number;
   reference: string;
   status: TicketStatus;
   subject: string | null;
   customer: SupportPerson | null;
+  /** Missing from servers older than the support form. */
+  request?: SupportRequestInfo | null;
+  can_reply_in_app?: boolean;
   agent: { id: number; name: string } | null;
   last_message: string | null;
   last_sender: ChatMessage["sender_type"] | null;
