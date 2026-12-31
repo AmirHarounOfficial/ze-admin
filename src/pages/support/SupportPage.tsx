@@ -9,6 +9,7 @@ import { CountTabs, FilterSelect, RefreshButton } from "@/components/ui/Toolbar"
 import { supportApi, type TicketListParams } from "@/api/endpoints";
 import { useDebounced } from "@/api/useDebounced";
 import { ago, duration, num } from "@/api/format";
+import { REQUESTER_LABEL } from "@/components/support/request";
 import type { TicketStatus } from "@/api/types";
 
 type StatusTab = TicketStatus | "open";
@@ -84,6 +85,14 @@ export function SupportPage() {
                         <span>
                           <span className="block">{tk.customer.name || "—"}</span>
                           {tk.customer.phone && <span className="block text-xs" style={{ color: C.textMuted }} dir="ltr">{tk.customer.phone}</span>}
+                        </span>
+                      </div>
+                    ) : tk.request ? (
+                      <div className="flex items-center gap-2">
+                        <Avatar name={tk.request.name} size={24} />
+                        <span>
+                          <span className="block">{tk.request.name} <span className="text-[11px]" style={{ color: C.textMuted }}>({t(REQUESTER_LABEL[tk.request.requester_type])})</span></span>
+                          <span className="block text-xs" style={{ color: C.textMuted }}><bdi dir="ltr">{tk.request.phone ?? tk.request.email}</bdi></span>
                         </span>
                       </div>
                     ) : <span style={{ color: C.textMuted }}>{t("Deleted customer")}</span>}

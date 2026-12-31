@@ -17,13 +17,17 @@ const SENDER_LABEL: Record<ChatMessage["sender_type"], string> = {
  * `ownSide` is the sender type drawn on the trailing side (support in tickets,
  * the provider or driver in customer chats); everyone else is on the leading side.
  */
-export function MessageThread({ messages, ownSide, height = 460 }: {
+export function MessageThread({ messages, ownSide, height = 460, userLabel = SENDER_LABEL.user }: {
   messages: ChatMessage[];
   ownSide: ChatMessage["sender_type"];
   height?: number;
+  /** What to call the "user" side when it isn't a customer. */
+  userLabel?: string;
 }) {
   const end = useRef<HTMLDivElement>(null);
   useEffect(() => { end.current?.scrollIntoView({ block: "end" }); }, [messages.length]);
+
+  const label = (m: ChatMessage) => t(m.sender_type === "user" ? userLabel : SENDER_LABEL[m.sender_type]);
 
   if (messages.length === 0) {
     return <div className="text-center text-sm py-10" style={{ color: C.textMuted }}>{t("No messages yet.")}</div>;
@@ -37,7 +41,7 @@ export function MessageThread({ messages, ownSide, height = 460 }: {
           <div key={m.id} className={`flex ${own ? "justify-end" : "justify-start"}`}>
             <div className="max-w-[78%]">
               <div className={`text-[11px] mb-1 ${own ? "text-end" : ""}`} style={{ color: C.textMuted }}>
-                {m.sender_name || t(SENDER_LABEL[m.sender_type])} · {t(SENDER_LABEL[m.sender_type])} · {dateTime(m.created_at)}
+                {m.sender_name || label(m)} · {label(m)} · {dateTime(m.created_at)}
               </div>
               <div dir="auto" className="px-3.5 py-2.5 rounded-2xl text-sm whitespace-pre-wrap break-words"
                 style={{

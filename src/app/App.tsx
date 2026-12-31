@@ -16,7 +16,8 @@ const queryClient = new QueryClient({
 });
 
 export function App() {
-  const [loading, setLoading] = useState(true);
+  // Customers open the support form from the app: no "Admin Console" screen for them.
+  const [loading, setLoading] = useState(() => !window.location.pathname.startsWith("/support/new"));
 
   return (
     <QueryClientProvider client={queryClient}>

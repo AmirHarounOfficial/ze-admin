@@ -6,7 +6,7 @@ import { C } from "@/theme";
 import { t } from "@/i18n";
 import { inputCls, inputStyle } from "@/components/ui/ActionDialog";
 import { ApiError } from "@/api/client";
-import { date, money } from "@/api/format";
+import { englishDigits, date, money } from "@/api/format";
 import { useAuth } from "@/api/useAuth";
 import type {
   PayoutBatchRef, PayoutHold, TreasuryAccountRef, TreasuryAccountType, TreasuryCategory, TreasuryPayout,
@@ -54,8 +54,7 @@ export const day = (d: string | null | undefined) => (d ? date(`${d}T12:00:00`) 
 
 /** "1,234.5" or "١٢٣٤٫٥" → "1234.5"; null when it isn't an amount with at most 2 decimals. */
 export function parseAmount(input: string, allowNegative = false): string | null {
-  const s = input.trim()
-    .replace(/[٠-٩]/g, d => String("٠١٢٣٤٥٦٧٨٩".indexOf(d)))
+  const s = englishDigits(input.trim())
     .replace(/٫/g, ".").replace(/[,٬\s]/g, "");
   return (allowNegative ? /^-?\d{1,10}(\.\d{1,2})?$/ : /^\d{1,10}(\.\d{1,2})?$/).test(s) ? s : null;
 }

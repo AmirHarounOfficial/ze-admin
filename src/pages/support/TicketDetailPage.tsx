@@ -9,6 +9,7 @@ import { BackBtn, DetailHeader, InfoCard, InfoRow, StatusBadge } from "@/compone
 import { ErrorBlock, LoadingBlock } from "@/components/ui/DataStates";
 import { inputCls, inputStyle } from "@/components/ui/ActionDialog";
 import { MessageThread } from "@/components/support/MessageThread";
+import { REQUESTER_LABEL, SUPPORT_CATEGORIES } from "@/components/support/request";
 import { supportApi } from "@/api/endpoints";
 import { ApiError } from "@/api/client";
 import { useAuth } from "@/api/useAuth";
@@ -54,6 +55,8 @@ export function TicketDetailPage() {
 
   const { ticket, messages, customer, agents } = detail.data;
   const closed = ticket.status === "closed";
+  const form = ticket.request;
+  const noAppChat = ticket.can_reply_in_app === false;
   const busy = reply.isPending || assign.isPending || setClosed.isPending;
   const send = () => { const m = draft.trim(); if (m && !busy) reply.mutate(m); };
 
@@ -76,8 +79,12 @@ export function TicketDetailPage() {
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
         <div className="lg:col-span-2 rounded-xl border p-5 space-y-4" style={{ background: C.card, borderColor: C.border }}>
-          <MessageThread messages={messages} ownSide="admin" />
-          {canReply ? (
+          <MessageThread messages={messages} ownSide="admin" userLabel={form ? REQUESTER_LABEL[form.requester_type] : undefined} />
+          {noAppChat ? (
+            <div className="text-xs border-t pt-3" style={{ borderColor: C.border, color: C.textSecondary }}>
+              {t("This person has no app chat. Contact them by phone or email, then close the ticket.")}
+            </div>
+          ) : canReply ? (
             <form className="border-t pt-4 space-y-2" style={{ borderColor: C.border }} onSubmit={e => { e.preventDefault(); send(); }}>
               <textarea value={draft} onChange={e => setDraft(e.target.value)} rows={3} maxLength={2000}
                 placeholder={t("Write a reply to the customer…")} className={inputCls} style={inputStyle()}
@@ -101,7 +108,21 @@ export function TicketDetailPage() {
         </div>
 
         <div className="space-y-4">
-          <InfoCard title="Customer">
+          {form && (
+            <InfoCard title="Sent from the support form">
+              <InfoRow label="Name" value={<>{form.name} ({t(REQUESTER_LABEL[form.requester_type])})</>} />
+              <InfoRow label="Phone" value={form.phone ? <a href={`tel:${form.phone.replace(/[^+\d]/g, "")}`} dir="ltr" className="hover:underline">{form.phone}</a> : "—"} />
+              <InfoRow label="Email" value={form.email ? <a href={`mailto:${form.email}`} dir="ltr" className="hover:underline break-all">{form.email}</a> : "—"} />
+              <InfoRow label="About" value={t(SUPPORT_CATEGORIES[form.category] ?? form.category)} />
+              {form.booking_reference && <InfoRow label="Booking number" value={<bdi>{form.booking_reference}</bdi>} />}
+              {form.requester_type === "provider" && form.requester_id && can("dashboard.providers.view") && (
+                <button className="text-xs font-semibold hover:underline mt-2" style={{ color: C.gold }} onClick={() => navigate(`/providers/registry/${form.requester_id}`)}>{t("Provider profile")}</button>
+              )}
+              {form.requester_type === "guest" && <div className="text-[11px] mt-2" style={{ color: C.textMuted }}>{t("Not signed in: these details were typed by the sender and are not verified. Don't share account information.")}</div>}
+            </InfoCard>
+          )}
+
+          {(ticket.customer || !form) && <InfoCard title="Customer">
             {ticket.customer ? (
               <>
                 <InfoRow label="Name" value={
@@ -113,7 +134,7 @@ export function TicketDetailPage() {
                 {customer && <InfoRow label="Support tickets" value={num(customer.support_tickets)} />}
               </>
             ) : <div className="text-xs" style={{ color: C.textMuted }}>{t("This customer account was deleted.")}</div>}
-          </InfoCard>
+          </InfoCard>}
 
           <InfoCard title="Assignment">
             {canReply ? (
@@ -125,7 +146,7 @@ export function TicketDetailPage() {
                 {ticket.agent && !agents.some(a => a.id === ticket.agent!.id) && <option value={ticket.agent.id}>{ticket.agent.name}</option>}
               </select>
             ) : <div className="text-sm" style={{ color: C.textPrimary }}>{ticket.agent?.name ?? t("Unassigned")}</div>}
-            <div className="text-[11px] mt-2" style={{ color: C.textMuted }}>{t("Replying to an unassigned ticket assigns it to you.")}</div>
+            {!noAppChat && <div className="text-[11px] mt-2" style={{ color: C.textMuted }}>{t("Replying to an unassigned ticket assigns it to you.")}</div>}
           </InfoCard>
 
           {customer && customer.recent_bookings.length > 0 && (

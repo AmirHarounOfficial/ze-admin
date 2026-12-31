@@ -109,6 +109,9 @@ import { HRMDepartmentsPage } from "@/pages/hrm/HRMDepartmentsPage";
 import { HRMLeavesPage } from "@/pages/hrm/HRMLeavesPage";
 import { HRMSettingsPage } from "@/pages/hrm/HRMSettingsPage";
 
+// Public support form, opened by the apps in a web view
+import { SupportFormPage } from "@/pages/public/SupportFormPage";
+
 // Staff area: ZeTime's own employees, with their own sign-in
 import { StaffHomePage } from "@/pages/staff/StaffHomePage";
 import { StaffSetupPage } from "@/pages/staff/StaffSetupPage";
@@ -154,6 +157,8 @@ export const router = createBrowserRouter([
   { path: "/2fa", element: <TwoFactorPage /> },
 
   // Staff area: never the admin shell, admin session or admin guard
+  // Public: works with or without an app token, and never uses the admin session.
+  { path: "/support/new", element: <SupportFormPage /> },
   { path: "/staff", element: <StaffHomePage /> },
   { path: "/staff/setup", element: <StaffSetupPage /> },
 

@@ -3,7 +3,11 @@ import { _lang } from "@/theme";
 import { t } from "@/i18n";
 import type { Localized, Metric, VerticalKey } from "./types";
 
-const locale = () => (_lang === "ar" ? "ar-EG" : "en-US");
+/** Arabic words with English digits (0-9), never ٠-٩. Use it for every Intl call. */
+export const locale = () => (_lang === "ar" ? "ar-EG-u-nu-latn" : "en-US");
+
+/** "٠١٢" typed on an Arabic keyboard → "012". */
+export const englishDigits = (s: string) => s.replace(/[٠-٩]/g, d => String(d.charCodeAt(0) - 0x660));
 
 export function money(value: number | null | undefined, currency = "EGP", compact = false): string {
   if (value === null || value === undefined) return "—";
